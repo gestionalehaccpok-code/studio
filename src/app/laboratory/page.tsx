@@ -29,7 +29,11 @@ import {
   ChevronUp,
   ChevronDown,
   ShieldCheck,
-  Briefcase
+  Briefcase,
+  BarChart3,
+  CalendarDays,
+  RefreshCw,
+  LayoutGrid
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -43,7 +47,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfDay, endOfDay, startOfMonth, endOfMonth } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
@@ -95,6 +99,10 @@ export default function LaboratoryPage() {
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [listTypeFilter, setListTypeFilter] = useState("all");
+
+  // Stats Filters
+  const [statsDateFrom, setStatsDateFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [statsDateTo, setStatsDateTo] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
 
   // New List Form / Append logic
   const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
@@ -176,6 +184,30 @@ export default function LaboratoryPage() {
       return matchesTab && matchesStatus && matchesDate && matchesType;
     }).sort((a, b) => b.date.localeCompare(a.date));
   }, [shipmentLists, activeListTab, statusFilter, listTypeFilter, dateFrom, dateTo]);
+
+  const statsData = useMemo(() => {
+    if (!statsDateFrom || !statsDateTo) return { tampone: 0, acqua: 0, alimento: 0, total: 0 };
+    
+    const start = startOfDay(parseISO(statsDateFrom));
+    const end = endOfDay(parseISO(statsDateTo));
+
+    const filtered = allSamples.filter(s => {
+      try {
+        const parts = s.date.split('-');
+        const sDate = parts[0].length === 4 ? parseISO(s.date) : parseISO(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        return isWithinInterval(sDate, { start, end });
+      } catch (e) { return false; }
+    });
+
+    const counts = {
+      tampone: filtered.filter(s => s.type === 'tampone').length,
+      acqua: filtered.filter(s => s.type === 'acqua').length,
+      alimento: filtered.filter(s => s.type === 'alimento').length,
+      total: filtered.length
+    };
+
+    return counts;
+  }, [allSamples, statsDateFrom, statsDateTo]);
 
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.status === 'aperta' && l.type === activeAnalysisTab);
@@ -385,6 +417,7 @@ export default function LaboratoryPage() {
             <TabsTrigger value="pending" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><FlaskConical className="h-4 w-4" /> Campioni Pendenti</TabsTrigger>
             <TabsTrigger value="active_lists" onClick={() => setActiveListTab('active')} className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><PackagePlus className="h-4 w-4" /> Liste Spedizione</TabsTrigger>
             <TabsTrigger value="archived_lists" onClick={() => setActiveListTab('archived')} className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Archive className="h-4 w-4" /> Archivio</TabsTrigger>
+            <TabsTrigger value="stats" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><BarChart3 className="h-4 w-4" /> Analisi Volumi</TabsTrigger>
           </TabsList>
 
           <TabsContent value="pending" className="space-y-6">
@@ -452,6 +485,81 @@ export default function LaboratoryPage() {
                  <TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-slate-400">{progress}%</span></div><Progress value={progress} className="h-1.5 opacity-50" /></div></TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>
                );
              })}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="stats" className="space-y-8 animate-in fade-in duration-500">
+            <Card className="shadow-sm border-none bg-white p-8">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl">
+                    <BarChart3 className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black uppercase tracking-tight">Analisi Volumi Campionamento</h2>
+                    <p className="text-xs text-muted-foreground font-medium uppercase">Monitoraggio quantitativo dei prelievi nel periodo.</p>
+                  </div>
+                </div>
+                
+                <div className="flex flex-col md:flex-row items-end gap-4 bg-slate-50 p-4 rounded-2xl shadow-inner border border-slate-100">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Periodo Dal</Label>
+                    <div className="relative">
+                      <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                      <Input type="date" value={statsDateFrom} onChange={e=>setStatsDateFrom(e.target.value)} className="h-10 pl-9 rounded-xl border-none bg-white font-bold" />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Al</Label>
+                    <div className="relative">
+                      <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                      <Input type="date" value={statsDateTo} onChange={e=>setStatsDateTo(e.target.value)} className="h-10 pl-9 rounded-xl border-none bg-white font-bold" />
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-10 w-10 text-primary bg-white shadow-sm" onClick={() => {
+                    const now = new Date();
+                    setStatsDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+                    setStatsDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+                  }} title="Reset Periodo">
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-10">
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-slate-50/50 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Volume Totale</p>
+                    <p className="text-4xl font-black text-slate-800">{statsData.total}</p>
+                    <p className="text-[9px] font-bold text-primary uppercase">Campioni analizzati</p>
+                  </div>
+                  <div className="p-4 bg-white rounded-2xl shadow-sm text-primary border"><LayoutGrid className="h-8 w-8" /></div>
+                </Card>
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-primary tracking-widest">Tamponi Ambientali</p>
+                    <p className="text-4xl font-black text-primary">{statsData.tampone}</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.tampone / statsData.total) * 100) : 0}%</p>
+                  </div>
+                  <div className="p-4 bg-primary/10 text-primary rounded-2xl shadow-inner"><FlaskConical className="h-8 w-8" /></div>
+                </Card>
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Prelievi Acqua</p>
+                    <p className="text-4xl font-black text-blue-600">{statsData.acqua}</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.acqua / statsData.total) * 100) : 0}%</p>
+                  </div>
+                  <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-inner"><Droplets className="h-8 w-8" /></div>
+                </Card>
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-orange-600 tracking-widest">Matrici Alimentari</p>
+                    <p className="text-4xl font-black text-orange-600">{statsData.alimento}</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.alimento / statsData.total) * 100) : 0}%</p>
+                  </div>
+                  <div className="p-4 bg-orange-50 text-orange-600 rounded-2xl shadow-inner"><Pizza className="h-8 w-8" /></div>
+                </Card>
+              </div>
+            </Card>
           </TabsContent>
         </Tabs>
 
