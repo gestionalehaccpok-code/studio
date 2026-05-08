@@ -42,6 +42,7 @@ import {
   Copy
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -74,6 +75,7 @@ import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import ClientForm from "@/components/clients/ClientForm";
+import { sendDocumentNotificationEmail } from "@/app/lib/mail-actions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -85,11 +87,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export default function QuotesPage() {
   const { quotes, addQuote, updateQuote, deleteQuote } = useQuotes();
   const { clients, addClient } = useClients();
-  const { services: catalogServices, categories, companySettings } = useServices();
+  const { services: catalogServices, categories, companySettings, mailSettings } = useServices();
   const { users } = useUsers();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
   const [isMounted, setIsMounted] = useState(false);
   const [isNewQuoteOpen, setIsNewQuoteOpen] = useState(false);
@@ -137,6 +140,17 @@ export default function QuotesPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Auto-open quote from URL ID
+  useEffect(() => {
+    if (isMounted) {
+      const qId = searchParams.get('id');
+      if (qId) {
+        const found = quotes.find(q => q.id === qId);
+        if (found) setViewingQuote(found);
+      }
+    }
+  }, [isMounted, searchParams, quotes]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -270,6 +284,7 @@ export default function QuotesPage() {
     if (!currentUserProfile) return;
 
     const expiryDate = format(addMonths(new Date(), formData.validityMonths || 1), 'yyyy-MM-dd');
+    const quoteId = editingQuoteId || `PRV-${Date.now()}`;
 
     if (editingQuoteId) {
       const updatedQuote = {
@@ -283,7 +298,7 @@ export default function QuotesPage() {
     } else {
       const newQuote: Quote = {
         ...formData,
-        id: `PRV-${Date.now()}`,
+        id: quoteId,
         status: 'pending',
         value: adjustedTotal,
         createdAt: new Date().toISOString(),
@@ -305,6 +320,18 @@ export default function QuotesPage() {
         }
       });
       toast({ title: "Preventivo Emesso" });
+    }
+
+    // Invio Email Notifica con Link Documento
+    if (mailSettings?.enabled && formData.email) {
+      sendDocumentNotificationEmail(
+        mailSettings, 
+        formData.email, 
+        quoteId, 
+        'preventivo', 
+        formData.clientName || "Cliente", 
+        window.location.origin
+      ).catch(e => console.error("Errore invio email preventivo:", e));
     }
 
     setIsNewQuoteOpen(false);

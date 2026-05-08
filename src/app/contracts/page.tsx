@@ -109,7 +109,7 @@ import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils"
 import ClientForm from "@/components/clients/ClientForm";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
-import { sendOtpEmail } from "@/app/lib/mail-actions";
+import { sendOtpEmail, sendDocumentNotificationEmail } from "@/app/lib/mail-actions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -214,6 +214,7 @@ export default function ContrattiPage() {
     adjustmentPercentage: 0,
     initialPayment: 0,
     paymentMethod: "bonifico",
+    initialPaymentStatus: "paid",
     installmentsCount: 1,
     globalAssignedToIds: [],
     attachments: [],
@@ -277,13 +278,14 @@ export default function ContrattiPage() {
     setIsMounted(true);
   }, []);
 
-  // Leggi il parametro client dall'URL all'apertura
+  // Leggi i parametri dall'URL all'apertura
   useEffect(() => {
     if (isMounted) {
       const clientName = searchParams.get('client');
-      if (clientName) {
-        setClientFilter(clientName);
-      }
+      if (clientName) setClientFilter(clientName);
+      
+      const docId = searchParams.get('id');
+      if (docId) setViewingContractId(docId);
     }
   }, [isMounted, searchParams]);
 
@@ -877,6 +879,18 @@ export default function ContrattiPage() {
             authorName: currentUserProfile.name
           }
         });
+        
+        // Invio Email Notifica Link Documento
+        if (mailSettings?.enabled && client?.email) {
+          sendDocumentNotificationEmail(
+            mailSettings, 
+            client.email, 
+            uniqueId, 
+            'contratto', 
+            client.name || "Cliente", 
+            window.location.origin
+          ).catch(e => console.error("Errore invio email contratto:", e));
+        }
       }
     }
     
@@ -2072,6 +2086,7 @@ export default function ContrattiPage() {
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
@@ -2970,53 +2985,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Corsisti */}
-        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
-          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div>
-                <div><DialogTitle className="text-2xl font-black">Copia Corsisti Esistenti</DialogTitle></div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-8">
-              <div className="space-y-4">
-                {availableSelectionTrainees.map((entry) => (
-                  <div 
-                    key={entry.id} 
-                    className={cn(
-                      "flex items-center space-x-3 p-3 rounded-xl border cursor-pointer transition-all",
-                      selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name) ? "border-blue-600 bg-blue-50" : "bg-white hover:bg-slate-50"
-                    )}
-                    onClick={() => {
-                      const isSelected = selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name);
-                      if (isSelected) {
-                        setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name !== entry.trainee.name));
-                      } else {
-                        setSelectedTraineesForImport(prev => [...prev, entry]);
-                      }
-                    }}
-                  >
-                    <Checkbox checked={selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name)} />
-                    <div className="flex flex-col">
-                      <span className="text-xs font-black uppercase">{entry.trainee.name}</span>
-                      <span className="text-[9px] font-bold text-muted-foreground uppercase">{entry.source}</span>
-                    </div>
-                  </div>
-                ))}
-                {availableSelectionTrainees.length === 0 && (
-                  <div className="py-20 text-center text-slate-400 italic text-sm">Nessun corsista trovato in questa pratica o nell'organigramma cliente.</div>
-                )}
-              </div>
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0">
-              <Button variant="ghost" onClick={() => setIsTraineeSelectionModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleConfirmTraineeSelection} className="bg-blue-600 text-white font-black px-10 h-12 rounded-xl">Conferma Selezione</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Gestione Operativa Lavorazione (Checklist) */}
+        {/* Modal Configurazione Team Operativo */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">

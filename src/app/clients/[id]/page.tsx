@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -108,7 +107,7 @@ import {
 } from "@/components/ui/tooltip";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
-import { sendOtpEmail } from "@/app/lib/mail-actions";
+import { sendOtpEmail, sendDocumentNotificationEmail } from "@/app/lib/mail-actions";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import * as XLSX from 'xlsx';
@@ -726,6 +725,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     addJob(JSON.parse(JSON.stringify(newContract)));
     if (status === 'active') {
       addNotification({ title: "Nuovo Contratto Acquisito", message: `Nuova pratica ${newContract.id} per ${selectedClient.name}.`, type: 'system', metadata: { contractId: newContract.id, clientName: selectedClient.name } });
+      
+      // Invio Email Notifica Link Documento
+      if (mailSettings?.enabled && selectedClient.email) {
+        sendDocumentNotificationEmail(
+          mailSettings, 
+          selectedClient.email, 
+          newContract.id, 
+          'contratto', 
+          selectedClient.name || "Cliente", 
+          window.location.origin
+        ).catch(e => console.error("Errore invio email contratto:", e));
+      }
     }
     setIsContractWizardOpen(false);
     setSelectedMovementIds([]);
@@ -746,6 +757,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
     addReport(JSON.parse(JSON.stringify(newReport)));
     addNotification({ title: "Nuovo Verbale Ispezione", message: `Verbale finalizzato per ${selectedClient.name}.`, type: 'system', metadata: { contractId: reportId, clientName: selectedClient.name } });
+    
+    // Invio Email Notifica Link Documento
+    if (mailSettings?.enabled && selectedClient.email) {
+      sendDocumentNotificationEmail(
+        mailSettings, 
+        selectedClient.email, 
+        reportId, 
+        'verbale', 
+        selectedClient.name || "Cliente", 
+        window.location.origin
+      ).catch(e => console.error("Errore invio email verbale:", e));
+    }
+
     setIsReportWizardOpen(false);
     setSelectedMovementIds([]);
     toast({ title: "Verbale Finalizzato" });

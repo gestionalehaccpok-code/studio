@@ -72,7 +72,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { downloadPdf } from "@/lib/pdf-export";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
-import { sendOtpEmail } from "@/app/lib/mail-actions";
+import { sendOtpEmail, sendDocumentNotificationEmail } from "@/app/lib/mail-actions";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -160,15 +160,19 @@ export default function InspectionsPage() {
     setIsMounted(true);
   }, []);
 
-  // Leggi il parametro client dall'URL all'apertura
+  // Leggi i parametri dall'URL all'apertura
   useEffect(() => {
     if (isMounted) {
       const clientName = searchParams.get('client');
-      if (clientName) {
-        setClientFilter(clientName);
+      if (clientName) setClientFilter(clientName);
+
+      const docId = searchParams.get('id');
+      if (docId) {
+        const found = reports.find(r => r.id === docId);
+        if (found) setViewingReport(found);
       }
     }
-  }, [isMounted, searchParams]);
+  }, [isMounted, searchParams, reports]);
 
   const isAdminOrOffice = useMemo(() => {
     if (!currentUserProfile) return false;
@@ -334,6 +338,18 @@ export default function InspectionsPage() {
         }
       });
       toast({ title: "Verbale Finalizzato" });
+    }
+
+    // Invio Email Notifica Link Documento
+    if (mailSettings?.enabled && client?.email) {
+      sendDocumentNotificationEmail(
+        mailSettings, 
+        client.email, 
+        reportId, 
+        'verbale', 
+        client.name || "Cliente", 
+        window.location.origin
+      ).catch(e => console.error("Errore invio email verbale:", e));
     }
 
     setIsNewReportOpen(false);
