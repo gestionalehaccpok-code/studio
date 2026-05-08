@@ -1,3 +1,4 @@
+
 'use server';
 
 import nodemailer from 'nodemailer';
@@ -64,7 +65,7 @@ export async function sendOtpEmail(config: MailSettings, to: string, code: strin
 }
 
 /**
- * Invia una notifica email con il link per visualizzare un documento (Preventivo, Contratto o Verbale).
+ * Invia una notifica email con il link pubblico per visualizzare un documento (Preventivo, Contratto o Verbale).
  */
 export async function sendDocumentNotificationEmail(config: MailSettings, to: string, docId: string, docType: 'preventivo' | 'contratto' | 'verbale', clientName: string, baseUrl: string) {
   if (!config || !config.enabled) {
@@ -84,10 +85,10 @@ export async function sendDocumentNotificationEmail(config: MailSettings, to: st
     }
   });
 
-  const path = docType === 'preventivo' ? 'quotes' : docType === 'contratto' ? 'contracts' : 'inspections';
-  const link = `${baseUrl}/${path}?id=${docId}`;
+  const path = docType === 'preventivo' ? 'quote' : docType === 'contratto' ? 'contract' : 'report';
+  const link = `${baseUrl}/view/${path}/${docId}`;
 
-  const subject = `Nuovo Documento Chemichal S.p.A. - ${docType.toUpperCase()} ${docId}`;
+  const subject = `Documento Chemichal S.p.A. - ${docType.toUpperCase()} ${docId}`;
 
   const html = `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
@@ -96,7 +97,7 @@ export async function sendDocumentNotificationEmail(config: MailSettings, to: st
         <p style="font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 2px;">Divisione Sistemi AI</p>
       </div>
       <p style="font-size: 16px; color: #4a5568;">Gentile cliente <strong>${clientName}</strong>,</p>
-      <p style="font-size: 16px; color: #4a5568;">La informiamo che è stato generato un nuovo documento relativo ai nostri servizi tecnici e consulenziali:</p>
+      <p style="font-size: 16px; color: #4a5568;">La informiamo che è pronto per la visualizzazione un nuovo documento relativo ai nostri servizi:</p>
       
       <div style="background-color: #f8fafc; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #456BB8;">
         <p style="margin: 0; font-size: 14px; font-weight: bold; color: #64748b; text-transform: uppercase;">Tipologia Documento</p>
@@ -111,7 +112,7 @@ export async function sendDocumentNotificationEmail(config: MailSettings, to: st
         <a href="${link}" style="background-color: #456BB8; color: white; padding: 16px 40px; text-decoration: none; border-radius: 12px; font-weight: bold; font-size: 16px; display: inline-block; box-shadow: 0 10px 15px -3px rgba(69, 107, 184, 0.3);">Visualizza Documento</a>
       </div>
 
-      <p style="font-size: 12px; color: #94a3b8; font-style: italic; text-align: center;">Nota: L'accesso al documento potrebbe richiedere l'autenticazione al portale Vinsystem tramite le Sue credenziali aziendali.</p>
+      <p style="font-size: 11px; color: #94a3b8; font-style: italic; text-align: center;">Questo link è pubblico e non richiede credenziali di accesso per la sola consultazione.</p>
       
       <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
       
