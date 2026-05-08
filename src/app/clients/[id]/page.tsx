@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -68,7 +69,8 @@ import {
   Save,
   MessageSquare,
   ListChecks,
-  RotateCcw
+  RotateCcw,
+  Ban
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -91,7 +93,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, parse } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, parse, isBefore } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage } from "@/lib/storage-utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -1027,7 +1029,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <TabsContent value="verbali" className="m-0 focus-visible:ring-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{clientReports.map(r => (
                 <Card key={r.id} className="p-6 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-[2rem] flex flex-col gap-6">
-                  <div className="flex items-center justify-between"><div className="p-3 bg-slate-50 text-primary rounded-2xl border"><ClipboardCheck className="h-6 w-6" /></div><Badge variant="outline" className="text-[8px] font-black uppercase">{r.status}</Badge></div>
+                  <div className="flex items-center justify-between"><div className="p-3 bg-slate-50 text-primary rounded-2xl border"><ClipboardCheck className="h-6 w-6" /></div><Badge variant="outline" className="text-8px] font-black uppercase">{r.status}</Badge></div>
                   <div className="space-y-1"><p className="font-black text-sm text-slate-800 uppercase tracking-tighter">{r.id}</p><p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {r.date}</p></div>
                   <div className="grid grid-cols-2 gap-2 mt-4">
                     <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10" onClick={() => router.push(`/inspections?client=${encodeURIComponent(selectedClient.name)}`)}><Settings2 className="h-4 w-4" /> Gestione</Button>
@@ -1919,6 +1921,10 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
   const currentCategory = isHaccp ? newHaccpCategory : newSafetyCategory;
   const setCategory = isHaccp ? setNewHaccpCategory : setNewSafetyCategory;
   const inputRef = isHaccp ? haccpDocInputRef : safetyDocInputRef;
+  
+  const [expiryDate, setExpiryDate] = useState<string>("");
+  const [hasNoExpiry, setHasNoExpiry] = useState<boolean>(false);
+  const [searchTerm, setSearchTerm] = useState<string>("");
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1928,41 +1934,161 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
       const category = isHaccp ? newHaccpCategory : newSafetyCategory;
       const path = `clients/${selectedClient.id}/${section}/${Date.now()}_${file.name}`;
       const url = await uploadFileToStorage(storage, file, path);
-      const newDoc: ClientDocument = { id: `DOC-${Date.now()}`, name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url, uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'), category, section };
+      const newDoc: ClientDocument = { 
+        id: `DOC-${Date.now()}`, 
+        name: file.name, 
+        size: (file.size / 1024).toFixed(1) + " KB", 
+        url, 
+        uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'), 
+        category, 
+        section,
+        expiryDate: hasNoExpiry ? undefined : expiryDate,
+        hasNoExpiry
+      };
       const updatedDocs = [...(formData.documents || []), newDoc];
       handleInputChange('documents', updatedDocs);
       updateClient(selectedClient.id, { documents: updatedDocs });
       toast({ title: "Documento Caricato" });
+      setExpiryDate("");
+      setHasNoExpiry(false);
     } catch (err) { toast({ title: "Errore Caricamento", variant: "destructive" }); }
     finally { setIsUploading(false); }
   };
 
+  const today = startOfDay(new Date());
+
+  const filteredDocs = useMemo(() => {
+    const docs = (formData.documents || []).filter((d: any) => d.section === section);
+    if (!searchTerm.trim()) return docs;
+    return docs.filter((d: any) => d.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  }, [formData.documents, section, searchTerm]);
+
   return (
     <div className="space-y-8">
-      <Card className="p-6 border-none bg-white shadow-sm rounded-3xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-          <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Tipo Documento</Label><Select value={currentCategory} onValueChange={setCategory}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold uppercase text-[10px]"><SelectValue /></SelectTrigger><SelectContent>{categoriesList.map(cat => <SelectItem key={cat} value={cat} className="font-bold uppercase text-[10px]">{cat}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">File PDF</Label><Button variant="outline" className="w-full h-11 border-dashed rounded-xl gap-2 font-black text-[11px] uppercase border-primary/30 text-primary" onClick={() => inputRef.current?.click()} disabled={isUploading}>{isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-3 w-3" />} Carica Documento</Button><input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={handleUpload} /></div>
-        </div>
-      </Card>
-      <div className="space-y-10">
-        {categoriesList.map(category => {
-          const docs = (formData.documents || []).filter((d: any) => d.section === section && d.category === category);
-          if (docs.length === 0) return null;
-          return (
-            <div key={category} className="space-y-4">
-              <h4 className="text-xs font-black uppercase text-slate-400 tracking-widest px-2">{category}</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {docs.map((doc: any) => (
-                  <Card key={doc.id} className="p-4 border-none shadow-sm bg-white flex items-center justify-between group rounded-2xl">
-                    <div className="flex items-center gap-3"><div className="p-2 bg-slate-50 rounded-lg text-primary"><FileText className="h-5 w-5" /></div><div><p className="text-xs font-bold text-slate-700 uppercase">{doc.name}</p><p className="text-[9px] font-black text-slate-400 uppercase">{doc.size} • {doc.uploadedAt}</p></div></div>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(doc.url, '_blank')}><Eye className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { const next = formData.documents?.filter((d:any) => d.id !== doc.id); handleInputChange('documents', next); updateClient(selectedClient!.id, { documents: next }); toast({ title: "Documento Rimosso" }); }}><Trash2 className="h-4 w-4" /></Button></div>
-                  </Card>
-                ))}
+      <Card className="p-8 border-none bg-white shadow-sm rounded-[2.5rem]">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+          <div className="space-y-2">
+            <Label className="text-[10px] font-black uppercase text-slate-400">1. Tipo Documento</Label>
+            <Select value={currentCategory} onValueChange={setCategory}>
+              <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold uppercase text-[10px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {categoriesList.map(cat => <SelectItem key={cat} value={cat} className="font-bold uppercase text-[10px]">{cat}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-[10px] font-black uppercase text-slate-400">2. Scadenza</Label>
+            <div className="flex flex-col gap-2">
+              <Input 
+                type="date" 
+                disabled={hasNoExpiry} 
+                value={expiryDate} 
+                onChange={e => setExpiryDate(e.target.value)} 
+                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
+              />
+              <div className="flex items-center space-x-2 px-1">
+                <Checkbox id="no-expiry" checked={hasNoExpiry} onCheckedChange={(v) => setHasNoExpiry(!!v)} />
+                <Label htmlFor="no-expiry" className="text-[9px] font-black uppercase cursor-pointer text-slate-500">Documento senza scadenza</Label>
               </div>
             </div>
-          );
-        })}
+          </div>
+
+          <div className="space-y-2 lg:col-span-2">
+            <Label className="text-[10px] font-black uppercase text-slate-400">3. File PDF</Label>
+            <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 font-black text-[11px] uppercase border-primary/30 text-primary hover:bg-primary/5" onClick={() => inputRef.current?.click()} disabled={isUploading}>
+              {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-3 w-3" />} Carica Documento
+            </Button>
+            <input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={handleUpload} />
+          </div>
+        </div>
+      </Card>
+
+      <div className="space-y-6">
+        <div className="flex items-center justify-between px-2">
+          <h4 className="text-sm font-black uppercase text-slate-800 tracking-tight">Archivio Documentale {section.toUpperCase()}</h4>
+          <div className="relative w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-300" />
+            <Input 
+              placeholder="Filtra per nome documento..." 
+              className="h-10 pl-9 rounded-xl border-none bg-white shadow-sm text-xs" 
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-10">
+          {categoriesList.map(category => {
+            const docs = filteredDocs.filter((d: any) => d.category === category);
+            if (docs.length === 0) return null;
+            return (
+              <div key={category} className="space-y-4">
+                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">{category} ({docs.length})</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {docs.map((doc: any) => {
+                    const isExpired = !doc.hasNoExpiry && doc.expiryDate && isBefore(parseISO(doc.expiryDate), today);
+                    
+                    return (
+                      <Card key={doc.id} className={cn(
+                        "p-5 border-none shadow-sm flex flex-col gap-4 group rounded-[1.5rem] transition-all hover:shadow-md",
+                        isExpired ? "bg-red-50 ring-1 ring-red-100" : "bg-white"
+                      )}>
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={cn("p-2.5 rounded-xl shrink-0", isExpired ? "bg-white text-red-600 shadow-sm" : "bg-slate-50 text-primary")}>
+                              <FileText className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-slate-700 uppercase truncate leading-tight">{doc.name}</p>
+                              <p className="text-[9px] font-bold text-slate-400 uppercase mt-0.5">{doc.size} • {doc.uploadedAt}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(doc.url, '_blank')}><Eye className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
+                              const next = formData.documents?.filter((d:any) => d.id !== doc.id); 
+                              handleInputChange('documents', next); 
+                              updateClient(selectedClient!.id, { documents: next }); 
+                              toast({ title: "Documento Rimosso" }); 
+                            }}><Trash2 className="h-4 w-4" /></Button>
+                          </div>
+                        </div>
+
+                        <Separator className={isExpired ? "bg-red-100" : "bg-slate-50"} />
+
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {doc.hasNoExpiry ? (
+                              <Badge variant="outline" className="text-[8px] font-black uppercase h-5 bg-white border-slate-200 text-slate-400">
+                                <InfinityIcon className="h-2 w-2 mr-1" /> Senza Scadenza
+                              </Badge>
+                            ) : doc.expiryDate ? (
+                              <Badge variant={isExpired ? "destructive" : "outline"} className={cn("text-[8px] font-black uppercase h-5 gap-1.5", !isExpired && "bg-white border-primary/20 text-primary")}>
+                                {isExpired ? <AlertTriangle className="h-2 w-2" /> : <Calendar className="h-2 w-2" />}
+                                Scadenza: {format(parseISO(doc.expiryDate), 'dd-MM-yyyy')}
+                              </Badge>
+                            ) : (
+                              <span className="text-[8px] font-bold text-slate-300 uppercase italic">Data non inserita</span>
+                            )}
+                          </div>
+                          {isExpired && <span className="text-[9px] font-black text-red-600 uppercase animate-pulse">SCADUTO</span>}
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {filteredDocs.length === 0 && searchTerm && (
+            <div className="py-20 text-center bg-slate-50 rounded-[2.5rem] border-2 border-dashed">
+              <p className="text-sm font-black uppercase text-slate-300">Nessun documento trovato per "{searchTerm}"</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
