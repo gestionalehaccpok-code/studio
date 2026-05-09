@@ -20,14 +20,21 @@ import {
   ChevronUp,
   ChevronDown,
   ArrowUpDown,
-  Banknote
+  Banknote,
+  ListIcon,
+  ChevronRight,
+  Briefcase,
+  History,
+  Loader2,
+  MapPin,
+  ArrowRight
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay } from "date-fns";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay, parse } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -37,10 +44,20 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Contract } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 
 type SortConfig = {
   key: string;
   direction: 'asc' | 'desc';
+};
+
+type DetailView = {
+  type: 'clients' | 'contracts' | 'deadlines' | null;
+  title: string;
+  userId: string;
+  userName: string;
+  subType?: 'new_clients' | 'revenue' | 'collected' | 'pending' | 'overdue' | 'deadline_pending' | 'deadline_completed';
 };
 
 export default function TeamAnalysisPage() {
@@ -54,6 +71,7 @@ export default function TeamAnalysisPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'fatturato', direction: 'desc' });
+  const [detailView, setDetailView] = useState<DetailView>({ type: null, title: "", userId: "", userName: "" });
 
   useEffect(() => {
     setIsMounted(true);
@@ -70,10 +88,6 @@ export default function TeamAnalysisPage() {
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
   const isCapoArea = currentUserProfile?.role === 'capo area';
 
-  /**
-   * Calcola il valore lordo reale di un contratto calcolando l'IVA su ogni singola riga
-   * dopo aver applicato lo sconto/maggiorazione globale.
-   */
   const calculateTotalLordo = (j: Contract) => {
     const items = j.items || [];
     const adjType = j.adjustmentType || 'none';
@@ -86,7 +100,7 @@ export default function TeamAnalysisPage() {
     items.forEach(item => {
       const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
+        : (item.qty || 1);
       
       const itemBase = item.price * billableCount;
       const itemAdjustedTaxable = itemBase * adjFactor;
@@ -99,7 +113,6 @@ export default function TeamAnalysisPage() {
     return totalTaxable + totalVat;
   };
 
-  // Security check: allow superadmin and capo area
   useEffect(() => {
     if (isMounted && currentUserProfile && !['superadmin', 'capo area'].includes(currentUserProfile.role)) {
       router.push('/dashboard');
@@ -115,11 +128,9 @@ export default function TeamAnalysisPage() {
 
     const managedIds = currentUserProfile.managedConsultantIds || [];
     
-    // Filtra gli utenti in base al ruolo di chi visualizza
     const relevantUsers = users.filter(u => {
       if (isSuperadmin) return u.role === 'consulente' || u.role === 'capo area';
       if (isCapoArea) {
-        // Il capo area vede se stesso e i consulenti che gestisce
         return u.id === currentUserProfile.id || managedIds.includes(u.id);
       }
       return false;
@@ -135,14 +146,12 @@ export default function TeamAnalysisPage() {
 
         const myJobs = jobs.filter(j => j.createdBy === user.id || myClients.some(c => c.id === j.clientId));
         
-        // Include contratti attivi e archiviati nel calcolo delle performance
         const periodJobs = myJobs.filter(j => {
           if (j.status === 'draft' || j.status === 'scheduled') return false;
           const jDate = parseISO(j.startDate);
           return isWithinInterval(jDate, { start, end });
         });
 
-        // Calcolo Fatturato e Incassato con precisione IVA
         const fatturato = periodJobs.reduce((acc, j) => acc + calculateTotalLordo(j), 0);
         
         const incassato = periodJobs.reduce((acc, j) => {
@@ -204,24 +213,89 @@ export default function TeamAnalysisPage() {
         };
       });
 
-    // Handle Sorting
     if (sortConfig !== null) {
       data.sort((a: any, b: any) => {
         const aValue = a[sortConfig.key];
         const bValue = b[sortConfig.key];
-
-        if (aValue < bValue) {
-          return sortConfig.direction === 'asc' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-          return sortConfig.direction === 'asc' ? 1 : -1;
-        }
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
         return 0;
       });
     }
 
     return data;
   }, [isMounted, users, clients, jobs, startDate, endDate, sortConfig, currentUserProfile, isSuperadmin, isCapoArea]);
+
+  const detailContent = useMemo(() => {
+    if (!detailView.type || !detailView.userId) return [];
+    
+    const start = startOfDay(parseISO(startDate));
+    const end = endOfDay(parseISO(endDate));
+    const now = startOfDay(new Date());
+    const user = users.find(u => u.id === detailView.userId);
+    if (!user) return [];
+
+    const myClients = clients.filter(c => (c.assignedUserIds || []).includes(user.id));
+    const myJobs = jobs.filter(j => j.createdBy === user.id || myClients.some(c => c.id === j.clientId));
+
+    if (detailView.type === 'clients') {
+      if (detailView.subType === 'new_clients') {
+        return myClients.filter(c => c.createdAt && isWithinInterval(parseISO(c.createdAt), { start, end }));
+      }
+      return myClients;
+    }
+
+    if (detailView.type === 'contracts') {
+      const periodJobs = myJobs.filter(j => j.status !== 'draft' && j.status !== 'scheduled');
+      
+      if (detailView.subType === 'revenue') {
+        return periodJobs.filter(j => isWithinInterval(parseISO(j.startDate), { start, end }));
+      }
+      
+      if (detailView.subType === 'pending') {
+        return periodJobs.filter(j => {
+          const total = calculateTotalLordo(j);
+          const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a, p) => a + p.amount, 0) + (j.installments || []).filter(i => i.paid).reduce((a, i) => a + i.amount, 0);
+          const residual = total - coll;
+          const days = differenceInDays(now, parseISO(j.startDate));
+          return residual > 0.01 && days <= 60;
+        });
+      }
+
+      if (detailView.subType === 'overdue') {
+        return periodJobs.filter(j => {
+          const total = calculateTotalLordo(j);
+          const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a, p) => a + p.amount, 0) + (j.installments || []).filter(i => i.paid).reduce((a, i) => a + i.amount, 0);
+          const residual = total - coll;
+          const days = differenceInDays(now, parseISO(j.startDate));
+          return residual > 0.01 && days > 60;
+        });
+      }
+      
+      return periodJobs;
+    }
+
+    if (detailView.type === 'deadlines') {
+      const items: any[] = [];
+      jobs.filter(j => j.status === 'scheduled' && (j.createdBy === user.id || myClients.some(c => c.id === j.clientId)))
+        .forEach(j => {
+          j.items?.forEach((it, idx) => {
+            if (!it.plannedDeadline) return;
+            const d = parseISO(it.plannedDeadline);
+            if (isWithinInterval(d, { start, end })) {
+              if (detailView.subType === 'deadline_completed' && it.status !== 'completed') return;
+              if (detailView.subType === 'deadline_pending' && it.status === 'completed') return;
+              
+              const client = clients.find(c => c.id === j.clientId);
+              items.push({ ...it, clientName: client?.name || "N/D", jobId: j.id, itemIndex: idx });
+            }
+          });
+        });
+      return items.sort((a,b) => a.plannedDeadline.localeCompare(b.plannedDeadline));
+    }
+
+    return [];
+  }, [detailView, startDate, endDate, users, clients, jobs]);
 
   const requestSort = (key: string) => {
     let direction: 'asc' | 'desc' = 'desc';
@@ -291,77 +365,29 @@ export default function TeamAnalysisPage() {
                     >
                       <div className="flex items-center">Consulente <SortIcon columnKey="name" /></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('portafoglio')}
-                    >
-                      <div className="flex flex-col items-center">
-                        <Building2 className="h-3.5 w-3.5 mb-1" />
-                        <div className="flex items-center">Portafoglio <SortIcon columnKey="portafoglio" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('portafoglio')}>
+                      <div className="flex flex-col items-center"><Building2 className="h-3.5 w-3.5 mb-1" /><div className="flex items-center">Portafoglio <SortIcon columnKey="portafoglio" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('nuoviClienti')}
-                    >
-                      <div className="flex flex-col items-center">
-                        <UserPlus className="h-3.5 w-3.5 mb-1 text-purple-600" />
-                        <div className="flex items-center">Nuovi <SortIcon columnKey="nuoviClienti" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('nuoviClienti')}>
+                      <div className="flex flex-col items-center"><UserPlus className="h-3.5 w-3.5 mb-1 text-purple-600" /><div className="flex items-center">Nuovi <SortIcon columnKey="nuoviClienti" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('fatturato')}
-                    >
-                      <div className="flex flex-col items-end">
-                        <Euro className="h-3.5 w-3.5 mb-1 text-green-600" />
-                        <div className="flex items-center">Fatturato <SortIcon columnKey="fatturato" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('fatturato')}>
+                      <div className="flex flex-col items-end"><Euro className="h-3.5 w-3.5 mb-1 text-green-600" /><div className="flex items-center">Fatturato <SortIcon columnKey="fatturato" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('incassato')}
-                    >
-                      <div className="flex flex-col items-end">
-                        <Banknote className="h-3.5 w-3.5 mb-1 text-emerald-600" />
-                        <div className="flex items-center">Incassato <SortIcon columnKey="incassato" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('incassato')}>
+                      <div className="flex flex-col items-end"><Banknote className="h-3.5 w-3.5 mb-1 text-emerald-600" /><div className="flex items-center">Incassato <SortIcon columnKey="incassato" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('daIncassare')}
-                    >
-                      <div className="flex flex-col items-end">
-                        <Wallet className="h-3.5 w-3.5 mb-1 text-blue-600" />
-                        <div className="flex items-center">Da Incassare <SortIcon columnKey="daIncassare" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('daIncassare')}>
+                      <div className="flex flex-col items-end"><Wallet className="h-3.5 w-3.5 mb-1 text-blue-600" /><div className="flex items-center">Da Incassare <SortIcon columnKey="daIncassare" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('insoluti')}
-                    >
-                      <div className="flex flex-col items-end">
-                        <AlertTriangle className="h-3.5 w-3.5 mb-1 text-red-600" />
-                        <div className="flex items-center">Insoluti <SortIcon columnKey="insoluti" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('insoluti')}>
+                      <div className="flex flex-col items-end"><AlertTriangle className="h-3.5 w-3.5 mb-1 text-red-600" /><div className="flex items-center">Insoluti <SortIcon columnKey="insoluti" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('scadenzeAttesa')}
-                    >
-                      <div className="flex flex-col items-center">
-                        <Clock className="h-3.5 w-3.5 mb-1 text-orange-600" />
-                        <div className="flex items-center">Attesa <SortIcon columnKey="scadenzeAttesa" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('scadenzeAttesa')}>
+                      <div className="flex flex-col items-center"><Clock className="h-3.5 w-3.5 mb-1 text-orange-600" /><div className="flex items-center">Attesa <SortIcon columnKey="scadenzeAttesa" /></div></div>
                     </TableHead>
-                    <TableHead 
-                      className="font-black uppercase text-[10px] text-center pr-6 cursor-pointer hover:bg-slate-100 transition-colors"
-                      onClick={() => requestSort('scadenzeEseguite')}
-                    >
-                      <div className="flex flex-col items-center">
-                        <CheckCircle2 className="h-3.5 w-3.5 mb-1 text-emerald-600" />
-                        <div className="flex items-center">Eseguite <SortIcon columnKey="scadenzeEseguite" /></div>
-                      </div>
+                    <TableHead className="font-black uppercase text-[10px] text-center pr-6 cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => requestSort('scadenzeEseguite')}>
+                      <div className="flex flex-col items-center"><CheckCircle2 className="h-3.5 w-3.5 mb-1 text-emerald-600" /><div className="flex items-center">Eseguite <SortIcon columnKey="scadenzeEseguite" /></div></div>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -374,18 +400,32 @@ export default function TeamAnalysisPage() {
                           <span className="text-[9px] font-black uppercase text-primary tracking-widest">{item.role}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-center font-bold text-slate-600">{item.portafoglio}</TableCell>
+                      <TableCell className="text-center">
+                        <Button variant="ghost" className="h-10 px-4 font-bold text-slate-600 hover:bg-slate-100" onClick={() => setDetailView({ type: 'clients', userId: item.id, userName: item.name, title: 'Dettaglio Portafoglio Clienti' })}>{item.portafoglio}</Button>
+                      </TableCell>
                       <TableCell className="text-center">
                         {item.nuoviClienti > 0 ? (
-                          <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-100 border-none font-black text-[10px] px-2.5">+{item.nuoviClienti}</Badge>
+                          <Button variant="ghost" className="h-8 px-2.5 bg-purple-100 text-purple-700 hover:bg-purple-200 border-none font-black text-[10px]" onClick={() => setDetailView({ type: 'clients', subType: 'new_clients', userId: item.id, userName: item.name, title: 'Nuovi Clienti nel Periodo' })}>+{item.nuoviClienti}</Button>
                         ) : <span className="text-slate-300">—</span>}
                       </TableCell>
-                      <TableCell className="text-right font-black text-slate-700">€{item.fatturato.toLocaleString('it-IT')}</TableCell>
-                      <TableCell className="text-right font-black text-emerald-600">€{item.incassato.toLocaleString('it-IT')}</TableCell>
-                      <TableCell className="text-right font-black text-blue-600">€{item.daIncassare.toLocaleString('it-IT')}</TableCell>
-                      <TableCell className="text-right font-black text-red-600">€{item.insoluti.toLocaleString('it-IT')}</TableCell>
-                      <TableCell className="text-center font-black text-orange-600">{item.scadenzeAttesa}</TableCell>
-                      <TableCell className="text-center font-black text-emerald-600 pr-6">{item.scadenzeEseguite}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" className="h-10 px-2 font-black text-slate-700 hover:bg-slate-100" onClick={() => setDetailView({ type: 'contracts', subType: 'revenue', userId: item.id, userName: item.name, title: 'Fatturato Analitico Periodo' })}>€{item.fatturato.toLocaleString('it-IT')}</Button>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" className="h-10 px-2 font-black text-emerald-600 hover:bg-emerald-50" onClick={() => setDetailView({ type: 'contracts', subType: 'revenue', userId: item.id, userName: item.name, title: 'Incassi su Fatturato Periodo' })}>€{item.incassato.toLocaleString('it-IT')}</Button>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" className="h-10 px-2 font-black text-blue-600 hover:bg-blue-50" onClick={() => setDetailView({ type: 'contracts', subType: 'pending', userId: item.id, userName: item.name, title: 'Residui da Incassare (<60gg)' })}>€{item.daIncassare.toLocaleString('it-IT')}</Button>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" className="h-10 px-2 font-black text-red-600 hover:bg-red-50" onClick={() => setDetailView({ type: 'contracts', subType: 'overdue', userId: item.id, userName: item.name, title: 'Insoluti Storici (>60gg)' })}>€{item.insoluti.toLocaleString('it-IT')}</Button>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button variant="ghost" className="h-10 px-4 font-black text-orange-600 hover:bg-orange-50" onClick={() => setDetailView({ type: 'deadlines', subType: 'deadline_pending', userId: item.id, userName: item.name, title: 'Scadenze in Attesa nel Periodo' })}>{item.scadenzeAttesa}</Button>
+                      </TableCell>
+                      <TableCell className="text-center pr-6">
+                        <Button variant="ghost" className="h-10 px-4 font-black text-emerald-600 hover:bg-emerald-50" onClick={() => setDetailView({ type: 'deadlines', subType: 'deadline_completed', userId: item.id, userName: item.name, title: 'Scadenze Eseguite nel Periodo' })}>{item.scadenzeEseguite}</Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -394,7 +434,126 @@ export default function TeamAnalysisPage() {
             </ScrollArea>
           </CardContent>
         </Card>
+
+        {/* Modal Dettaglio Analitico */}
+        <Dialog open={!!detailView.type} onOpenChange={(v) => !v && setDetailView({ type: null, title: "", userId: "", userName: "" })}>
+          <DialogContent className="sm:max-w-[900px] h-[80vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  <ListIcon className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">{detailView.title}</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1 tracking-widest">Consulente: {detailView.userName} • {startDate} — {endDate}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden bg-white">
+              <ScrollArea className="h-full">
+                <div className="p-8">
+                  {detailView.type === 'clients' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {detailContent.map((c: any) => (
+                        <Card key={c.id} className="p-5 border-none shadow-sm bg-slate-50/50 rounded-2xl hover:bg-white hover:ring-2 ring-primary/5 transition-all group">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-black text-sm uppercase text-slate-800 truncate">{c.name}</p>
+                              <div className="flex items-center gap-3 mt-1.5">
+                                <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><MapPin className="h-3 w-3" /> {c.city} ({c.province})</span>
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Dal: {c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</span>
+                              </div>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100" onClick={() => router.push(`/clients/${c.id}`)}>
+                              <ChevronRight className="h-6 w-6" />
+                            </Button>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+
+                  {detailView.type === 'contracts' && (
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-50 h-12">
+                          <TableHead className="font-black uppercase text-[10px] pl-4">ID Pratica</TableHead>
+                          <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                          <TableHead className="font-black uppercase text-[10px] text-right">Lordo</TableHead>
+                          <TableHead className="font-black uppercase text-[10px] text-right">Incassato</TableHead>
+                          <TableHead className="font-black uppercase text-[10px] text-right">Residuo</TableHead>
+                          <TableHead className="text-right pr-4 font-black uppercase text-[10px]">Azioni</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailContent.map((j: any) => {
+                          const total = calculateTotalLordo(j);
+                          const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a:number, p:any) => a + p.amount, 0) + (j.installments || []).filter((i:any) => i.paid).reduce((a:number, i:any) => a + i.amount, 0);
+                          const res = Math.max(0, total - coll);
+                          return (
+                            <TableRow key={j.id} className="hover:bg-slate-50/50 h-14">
+                              <TableCell className="pl-4 font-mono text-[10px] font-black text-primary uppercase">{j.id}</TableCell>
+                              <TableCell className="font-bold text-xs uppercase text-slate-600">{clients.find(c=>c.id===j.clientId)?.name || "N/D"}</TableCell>
+                              <TableCell className="text-right font-bold text-xs">€{total.toLocaleString('it-IT')}</TableCell>
+                              <TableCell className="text-right font-black text-emerald-600 text-xs">€{coll.toLocaleString('it-IT')}</TableCell>
+                              <TableCell className="text-right font-black text-red-600 text-xs">€{res.toLocaleString('it-IT')}</TableCell>
+                              <TableCell className="text-right pr-4">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/contracts?id=${j.id}`)}>
+                                  <ArrowRight className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  )}
+
+                  {detailView.type === 'deadlines' && (
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-50 h-12">
+                          <TableHead className="font-black uppercase text-[10px] pl-4">Data</TableHead>
+                          <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                          <TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead>
+                          <TableHead className="font-black uppercase text-[10px] text-right">Prezzo</TableHead>
+                          <TableHead className="text-right pr-4 font-black uppercase text-[10px]">Azioni</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailContent.map((it: any, idx: number) => (
+                          <TableRow key={idx} className="hover:bg-slate-50/50 h-14">
+                            <TableCell className="pl-4 font-black text-primary text-[11px]">{format(parseISO(it.plannedDeadline), 'dd-MM-yyyy')}</TableCell>
+                            <TableCell className="font-bold text-xs uppercase text-slate-600">{it.clientName}</TableCell>
+                            <TableCell className="text-[10px] font-black uppercase text-slate-500">{it.name}</TableCell>
+                            <TableCell className="text-right font-black text-slate-800 text-xs">€{it.price.toLocaleString('it-IT')}</TableCell>
+                            <TableCell className="text-right pr-4">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/schedule`)}>
+                                <ArrowRight className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+
+                  {detailContent.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-20 opacity-20">
+                      <Search className="h-12 w-12 mb-2" />
+                      <p className="text-sm font-black uppercase tracking-widest">Nessun dato disponibile</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" className="font-black rounded-xl h-11 px-8 uppercase text-xs" onClick={() => setDetailView({ type: null, title: "", userId: "", userName: "" })}>Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
 }
+
