@@ -248,22 +248,19 @@ export default function TeamAnalysisPage() {
     if (detailView.type === 'contracts') {
       const periodJobs = myJobs.filter(j => j.status !== 'draft' && j.status !== 'scheduled');
       
+      let filtered = periodJobs;
       if (detailView.subType === 'revenue') {
-        return periodJobs.filter(j => isWithinInterval(parseISO(j.startDate), { start, end }));
-      }
-      
-      if (detailView.subType === 'pending') {
-        return periodJobs.filter(j => {
+        filtered = periodJobs.filter(j => isWithinInterval(parseISO(j.startDate), { start, end }));
+      } else if (detailView.subType === 'pending') {
+        filtered = periodJobs.filter(j => {
           const total = calculateTotalLordo(j);
           const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a, p) => a + p.amount, 0) + (j.installments || []).filter(i => i.paid).reduce((a, i) => a + i.amount, 0);
           const residual = total - coll;
           const days = differenceInDays(now, parseISO(j.startDate));
           return residual > 0.01 && days <= 60;
         });
-      }
-
-      if (detailView.subType === 'overdue') {
-        return periodJobs.filter(j => {
+      } else if (detailView.subType === 'overdue') {
+        filtered = periodJobs.filter(j => {
           const total = calculateTotalLordo(j);
           const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a, p) => a + p.amount, 0) + (j.installments || []).filter(i => i.paid).reduce((a, i) => a + i.amount, 0);
           const residual = total - coll;
@@ -272,7 +269,16 @@ export default function TeamAnalysisPage() {
         });
       }
       
-      return periodJobs;
+      return filtered.map(j => {
+        const client = clients.find(c => c.id === j.clientId);
+        return {
+          ...j,
+          clientName: client?.name || "N/D",
+          clientAddress: client?.address || "Indirizzo non disponibile",
+          clientCity: client?.city || "",
+          clientProvince: client?.province || ""
+        };
+      });
     }
 
     if (detailView.type === 'deadlines') {
@@ -287,7 +293,15 @@ export default function TeamAnalysisPage() {
               if (detailView.subType === 'deadline_pending' && it.status === 'completed') return;
               
               const client = clients.find(c => c.id === j.clientId);
-              items.push({ ...it, clientName: client?.name || "N/D", jobId: j.id, itemIndex: idx });
+              items.push({ 
+                ...it, 
+                clientName: client?.name || "N/D", 
+                clientAddress: client?.address || "Indirizzo N/D",
+                clientCity: client?.city || "",
+                clientProvince: client?.province || "",
+                jobId: j.id, 
+                itemIndex: idx 
+              });
             }
           });
         });
@@ -318,7 +332,7 @@ export default function TeamAnalysisPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Analisi Performance Team</h1>
-            <p className="text-muted-foreground font-medium">Dati aggregati e monitoraggio KPI per consulenti e capi area.</p>
+            <p className="text-muted-foreground font-medium text-sm">Dati aggregati e monitoraggio KPI per consulenti e capi area.</p>
           </div>
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
             <div className="space-y-1.5">
@@ -459,8 +473,8 @@ export default function TeamAnalysisPage() {
                           <div className="flex items-center justify-between gap-4">
                             <div className="min-w-0 flex-1">
                               <p className="font-black text-sm uppercase text-slate-800 truncate">{c.name}</p>
-                              <div className="flex items-center gap-3 mt-1.5">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><MapPin className="h-3 w-3" /> {c.city} ({c.province})</span>
+                              <div className="flex flex-col gap-1 mt-1.5">
+                                <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1"><MapPin className="h-3 w-3" /> {c.address}, {c.city} ({c.province})</span>
                                 <span className="text-[10px] font-bold text-slate-400 uppercase">Dal: {c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</span>
                               </div>
                             </div>
@@ -478,7 +492,7 @@ export default function TeamAnalysisPage() {
                       <TableHeader>
                         <TableRow className="bg-slate-50 h-12">
                           <TableHead className="font-black uppercase text-[10px] pl-4">ID Pratica</TableHead>
-                          <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                          <TableHead className="font-black uppercase text-[10px]">Cliente / Ubicazione</TableHead>
                           <TableHead className="font-black uppercase text-[10px] text-right">Lordo</TableHead>
                           <TableHead className="font-black uppercase text-[10px] text-right">Incassato</TableHead>
                           <TableHead className="font-black uppercase text-[10px] text-right">Residuo</TableHead>
@@ -491,9 +505,16 @@ export default function TeamAnalysisPage() {
                           const coll = (j.initialPayment || 0) + (j.payments || []).reduce((a:number, p:any) => a + p.amount, 0) + (j.installments || []).filter((i:any) => i.paid).reduce((a:number, i:any) => a + i.amount, 0);
                           const res = Math.max(0, total - coll);
                           return (
-                            <TableRow key={j.id} className="hover:bg-slate-50/50 h-14">
+                            <TableRow key={j.id} className="hover:bg-slate-50/50 h-20">
                               <TableCell className="pl-4 font-mono text-[10px] font-black text-primary uppercase">{j.id}</TableCell>
-                              <TableCell className="font-bold text-xs uppercase text-slate-600">{clients.find(c=>c.id===j.clientId)?.name || "N/D"}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span className="font-bold text-xs uppercase text-slate-600">{j.clientName}</span>
+                                  <span className="text-[9px] font-medium text-slate-400 uppercase flex items-center gap-1 mt-1">
+                                    <MapPin className="h-2.5 w-2.5" /> {j.clientAddress}, {j.clientCity} ({j.clientProvince})
+                                  </span>
+                                </div>
+                              </TableCell>
                               <TableCell className="text-right font-bold text-xs">€{total.toLocaleString('it-IT')}</TableCell>
                               <TableCell className="text-right font-black text-emerald-600 text-xs">€{coll.toLocaleString('it-IT')}</TableCell>
                               <TableCell className="text-right font-black text-red-600 text-xs">€{res.toLocaleString('it-IT')}</TableCell>
@@ -514,7 +535,7 @@ export default function TeamAnalysisPage() {
                       <TableHeader>
                         <TableRow className="bg-slate-50 h-12">
                           <TableHead className="font-black uppercase text-[10px] pl-4">Data</TableHead>
-                          <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                          <TableHead className="font-black uppercase text-[10px]">Cliente / Ubicazione</TableHead>
                           <TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead>
                           <TableHead className="font-black uppercase text-[10px] text-right">Prezzo</TableHead>
                           <TableHead className="text-right pr-4 font-black uppercase text-[10px]">Azioni</TableHead>
@@ -522,10 +543,17 @@ export default function TeamAnalysisPage() {
                       </TableHeader>
                       <TableBody>
                         {detailContent.map((it: any, idx: number) => (
-                          <TableRow key={idx} className="hover:bg-slate-50/50 h-14">
+                          <TableRow key={idx} className="hover:bg-slate-50/50 h-20">
                             <TableCell className="pl-4 font-black text-primary text-[11px]">{format(parseISO(it.plannedDeadline), 'dd-MM-yyyy')}</TableCell>
-                            <TableCell className="font-bold text-xs uppercase text-slate-600">{it.clientName}</TableCell>
-                            <TableCell className="text-[10px] font-black uppercase text-slate-500">{it.name}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-bold text-xs uppercase text-slate-600">{it.clientName}</span>
+                                <span className="text-[9px] font-medium text-slate-400 uppercase flex items-center gap-1 mt-1">
+                                  <MapPin className="h-2.5 w-2.5" /> {it.clientAddress}, {it.clientCity} ({it.clientProvince})
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{it.name}</span></TableCell>
                             <TableCell className="text-right font-black text-slate-800 text-xs">€{it.price.toLocaleString('it-IT')}</TableCell>
                             <TableCell className="text-right pr-4">
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/schedule`)}>
