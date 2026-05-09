@@ -42,7 +42,9 @@ import {
   MapPin,
   ArrowRight,
   RotateCcw,
-  User
+  User,
+  MessageSquare,
+  Trophy
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -354,7 +356,7 @@ export default function DashboardPage() {
       { id: 'office_total', name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio", onClick: () => router.push('/office-tasks') },
       { id: 'office_mine', name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te", onClick: () => setIsMyTasksModalOpen(true) },
       { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: PlayCircle, color: "text-indigo-600", bg: "bg-indigo-100", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
-      { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: TrophyIcon, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
+      { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: Trophy, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
     ];
   }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice, myInProgressJobs, completedPracticesList, router]);
 
@@ -718,7 +720,7 @@ export default function DashboardPage() {
           <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-emerald-50/50 shrink-0">
               <div className="flex items-center gap-4">
-                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-lg"><TrophyIcon className="h-8 w-8" /></div>
+                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-lg"><Trophy className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Pratiche Evase (Storico Totale)</DialogTitle>
                   <p className="text-[10px] font-black uppercase text-emerald-600 mt-1">Elenco contratti completati con successo</p>
@@ -853,28 +855,4 @@ export default function DashboardPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function TrophyIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>
-  )
 }
