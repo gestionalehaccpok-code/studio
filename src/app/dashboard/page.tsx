@@ -41,7 +41,8 @@ import {
   Trash2,
   MapPin,
   ArrowRight,
-  RotateCcw
+  RotateCcw,
+  User
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -176,8 +177,29 @@ export default function DashboardPage() {
   }, [currentUserProfile, isAdminOrOffice, myIdentityAliases, users, jobs, clients, isMounted]);
 
   const suspendedContractsList = useMemo(() => {
-    return accessibleData.jobs.filter(j => (j.status === 'active' || j.status === 'scheduled') && j.items?.some(it => it.status === 'suspended'));
-  }, [accessibleData.jobs]);
+    const list: any[] = [];
+    accessibleData.jobs.forEach(j => {
+      if (j.status !== 'active' && j.status !== 'scheduled') return;
+      j.items?.forEach((item, index) => {
+        if (item.status === 'suspended') {
+          const client = clients.find(c => c.id === j.clientId);
+          const consultant = users.find(u => u.id === j.createdBy);
+          list.push({
+            id: j.id,
+            jobId: j.id,
+            clientId: j.clientId,
+            clientName: client?.name || "N/D",
+            serviceName: item.name,
+            reason: item.suspensionInfo?.reason || "Nessuna motivazione inserita",
+            date: item.suspensionInfo?.date || "Data N/D",
+            consultantName: consultant?.name || "N/D",
+            itemIndex: index
+          });
+        }
+      });
+    });
+    return list;
+  }, [accessibleData.jobs, clients, users]);
 
   const myInProgressJobs = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -289,7 +311,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -514,37 +536,84 @@ export default function DashboardPage() {
 
         {/* MODALE SOSPESE */}
         <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+          <DialogContent className="sm:max-w-[850px] h-[75vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-orange-600 text-white rounded-2xl shadow-lg">
                   <AlertTriangle className="h-8 w-8" />
                 </div>
                 <div>
-                  <DialogTitle className="text-2xl font-black">Lavorazioni Sospese</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-orange-600 mt-1">Blocchi tecnici portafoglio</p>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Lavorazioni Sospese</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-orange-600 mt-1 tracking-widest">Dettaglio blocchi tecnici e motivazioni</p>
                 </div>
               </div>
             </DialogHeader>
             <ScrollArea className="flex-1 bg-white">
-              <div className="p-8 space-y-4">
+              <div className="p-8 space-y-6">
                 {suspendedContractsList.length > 0 ? (
-                  suspendedContractsList.map(j => (
-                    <Card key={j.id} className="p-5 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex items-center justify-between group rounded-3xl">
-                      <div className="flex-1 min-w-0 pr-4">
-                        <div className="flex items-center gap-2 mb-1"><span className="font-black text-orange-600 uppercase text-[10px]">{j.id}</span><Badge className="bg-orange-100 text-orange-700 text-[8px] h-4">BLOCCATO</Badge></div>
-                        <p className="font-black text-sm uppercase text-slate-800 truncate">{clients.find(c=>c.id===j.clientId)?.name}</p>
+                  suspendedContractsList.map((s, idx) => (
+                    <Card key={`${s.jobId}-${s.itemIndex}-${idx}`} className="p-6 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex flex-col gap-5 rounded-[2rem] group relative">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-black text-orange-600 uppercase text-[10px] tracking-widest">{s.jobId}</span>
+                            <Badge className="bg-orange-500 text-white text-[8px] h-4 border-none font-black uppercase">Sospeso</Badge>
+                          </div>
+                          <p className="font-black text-lg uppercase text-slate-800 truncate leading-tight">{s.clientName}</p>
+                          <p className="text-[11px] font-black text-primary uppercase tracking-tight flex items-center gap-1.5">
+                            <Briefcase className="h-3 w-3" /> {s.serviceName}
+                          </p>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-lg opacity-0 group-hover:opacity-100 transition-all active:scale-95" 
+                          onClick={() => { setResolutionContractId(s.jobId); setIsResolveModalOpen(true); }}
+                        >
+                          <PlayCircle className="h-4 w-4" /> Risolvi Blocco
+                        </Button>
                       </div>
-                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-md opacity-0 group-hover:opacity-100" onClick={() => { setResolutionContractId(j.id); setIsResolveModalOpen(true); }}><PlayCircle className="h-4 w-4" /> Risolvi</Button>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200/60">
+                        <div className="space-y-1">
+                          <p className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1.5 tracking-widest">
+                            <User className="h-3 w-3" /> Consulente Emittente
+                          </p>
+                          <p className="text-xs font-bold text-slate-700 uppercase">{s.consultantName}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1.5 tracking-widest">
+                            <Clock className="h-3 w-3" /> Data Sospensione
+                          </p>
+                          <p className="text-xs font-bold text-slate-700">{s.date}</p>
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-5 rounded-[1.5rem] border border-orange-100 shadow-inner relative">
+                        <div className="absolute top-3 right-4 opacity-10">
+                          <MessageSquare className="h-8 w-8 text-orange-600" />
+                        </div>
+                        <p className="text-[9px] font-black uppercase text-orange-600 mb-2 flex items-center gap-1.5 tracking-widest">
+                          <AlertCircle className="h-3 w-3" /> Motivazione del Blocco Tecnico
+                        </p>
+                        <p className="text-sm font-medium text-slate-600 italic leading-relaxed">
+                          "{s.reason}"
+                        </p>
+                      </div>
                     </Card>
                   ))
                 ) : (
-                  <div className="py-20 text-center text-slate-400 italic font-medium uppercase text-xs">Nessuna sospensione attiva.</div>
+                  <div className="py-24 text-center bg-slate-50/50 rounded-[3rem] border-2 border-dashed">
+                    <div className="p-6 bg-white rounded-full w-fit mx-auto mb-4 shadow-sm">
+                      <CheckCircle2 className="h-12 w-12 text-slate-200" />
+                    </div>
+                    <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessuna sospensione rilevata</p>
+                    <p className="text-xs text-muted-foreground mt-1">Il workflow operativo è fluido.</p>
+                  </div>
                 )}
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
-              <Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button>
+              <Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-black uppercase text-[10px] h-10 px-8">Chiudi Vista</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
