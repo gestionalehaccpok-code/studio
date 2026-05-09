@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -25,7 +26,8 @@ import {
   Calendar,
   Layers,
   Filter,
-  Globe
+  Globe,
+  UserX
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -144,7 +146,16 @@ export default function ClientsPage() {
     if (provinceFilter !== "all") {
       filtered = filtered.filter(c => c.province?.toUpperCase() === provinceFilter);
     }
-    return Array.from(new Set(filtered.map(c => c.city).filter(Boolean))).sort();
+
+    const citySet = new Set<string>();
+    filtered.forEach(c => {
+      if (c.city) {
+        // Normalizzazione: " Roma ", "roma", "ROMA" -> "Roma"
+        const normalized = c.city.trim().toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+        citySet.add(normalized);
+      }
+    });
+    return Array.from(citySet).sort();
   }, [baseAccessibleClients, regionFilter, provinceFilter]);
 
   const filteredClientsList = useMemo(() => {
@@ -158,8 +169,20 @@ export default function ClientsPage() {
       const matchesSearch = !term || c.name.toLowerCase().includes(term) || (c.vatNumber || "").includes(term);
       const matchesRegion = regionFilter === "all" || (PROVINCE_TO_REGION[c.province?.toUpperCase()] || "") === regionFilter;
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
-      const matchesCity = cityFilter === "all" || c.city === cityFilter;
-      const matchesUser = userFilter === "all" ? true : (c.assignedUserIds || []).includes(userFilter);
+      
+      let matchesCity = true;
+      if (cityFilter !== "all") {
+        const normalizedItemCity = c.city?.trim().toLowerCase();
+        const normalizedFilterCity = cityFilter.toLowerCase();
+        matchesCity = normalizedItemCity === normalizedFilterCity;
+      }
+
+      let matchesUser = true;
+      if (userFilter === "unassigned") {
+        matchesUser = !c.assignedUserIds || c.assignedUserIds.length === 0;
+      } else if (userFilter !== "all") {
+        matchesUser = (c.assignedUserIds || []).includes(userFilter);
+      }
       
       let matchesDate = true;
       if (dateFrom || dateTo) {
@@ -290,7 +313,7 @@ export default function ClientsPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città / Comune</Label>
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città / Comune (Presenti)</Label>
                 <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all' && regionFilter === 'all'}>
                   <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte le città" /></SelectTrigger>
                   <SelectContent>
@@ -324,6 +347,9 @@ export default function ClientsPage() {
                     <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutti i consulenti</SelectItem>
+                      <SelectItem value="unassigned" className="text-red-600 font-bold uppercase text-[10px] flex items-center gap-2">
+                        <UserX className="h-3 w-3 mr-1" /> Non Assegnato
+                      </SelectItem>
                       {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => (
                         <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                       ))}
@@ -404,11 +430,17 @@ export default function ClientsPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-0.5">
-                            {(client.assignedUserIds || []).map(uid => {
-                              const u = users.find(x => x.id === uid);
-                              if (u && (u.role === 'consulente' || u.role === 'capo area')) return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
-                              return null;
-                            })}
+                            {(!client.assignedUserIds || client.assignedUserIds.length === 0) ? (
+                              <span className="text-[10px] font-black text-red-400 uppercase tracking-tight flex items-center gap-1">
+                                <UserX className="h-2.5 w-2.5" /> Non Assegnato
+                              </span>
+                            ) : (
+                              (client.assignedUserIds || []).map(uid => {
+                                const u = users.find(x => x.id === uid);
+                                if (u && (u.role === 'consulente' || u.role === 'capo area')) return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
+                                return null;
+                              })
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-right pr-6">
@@ -437,7 +469,9 @@ export default function ClientsPage() {
                                     </AlertDialogTrigger>
                                     <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                                       <AlertDialogHeader>
-                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
+                                          <Trash2 className="h-8 w-8" />
+                                        </div>
                                         <AlertDialogTitle className="text-2xl font-black uppercase">Eliminazione Definitiva</AlertDialogTitle>
                                         <AlertDialogDescription className="font-medium text-slate-600">
                                           Stai per eliminare definitivamente <strong>{client.name}</strong> e TUTTI i dati associati (contratti, scadenze, verbali, notifiche). 
