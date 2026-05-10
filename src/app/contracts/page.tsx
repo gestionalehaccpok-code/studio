@@ -668,7 +668,8 @@ function ContrattiContent() {
     if (targetSelectionItemIdx === null || selectedTraineesForImport.length === 0) return;
 
     const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = nextItems[targetSelectionItemIdx].trainees || [];
+    const currentItem = nextItems[targetSelectionItemIdx];
+    const currentTrainees = [...(currentItem.trainees || [])];
     const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
 
     const traineesToAdd = selectedTraineesForImport
@@ -679,8 +680,11 @@ function ContrattiContent() {
       }));
 
     if (traineesToAdd.length > 0) {
-      nextItems[targetSelectionItemIdx].trainees = [...currentTrainees, ...traineesToAdd];
-      nextItems[targetSelectionItemIdx].qty = nextItems[targetSelectionItemIdx].trainees.length;
+      nextItems[targetSelectionItemIdx] = {
+        ...currentItem,
+        trainees: [...currentTrainees, ...traineesToAdd],
+        qty: currentTrainees.length + traineesToAdd.length
+      };
       setNewContractData({ ...newContractData, items: nextItems });
       toast({ title: "Corsisti Importati", description: `Aggiunti ${traineesToAdd.length} nominativi.` });
     }
@@ -713,7 +717,7 @@ function ContrattiContent() {
     } else {
       const item = updatedItems[itemIdx];
       const subList = item.operationalChecklist ? [...item.operationalChecklist] : [];
-      const cIdx = subList.findIndex(c => c.id === checklistId);
+      const cIdx = subList.findIndex((c: any) => c.id === checklistId);
       if (cIdx !== -1) {
         const isDone = !subList[cIdx].completed;
         subList[cIdx] = { 
@@ -2839,7 +2843,7 @@ function ContrattiContent() {
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
+                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border rounded-lg">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {companySettings.logoUrl && <img src={companySettings.logoUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
@@ -3138,6 +3142,64 @@ function ContrattiContent() {
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionContractId(null); setTargetSuspensionItemIdx(null);}} className="font-black">Annulla</Button>
               <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Corsisti - FIX: Aggiunta logica onCheckedChange e clonazione ID */}
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black">Copia Corsisti</DialogTitle></div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8">
+              <div className="space-y-4">
+                {availableSelectionTrainees.map((entry) => {
+                  const isSelected = selectedTraineesForImport.some(st => st.trainee.name.toLowerCase().trim() === entry.trainee.name.toLowerCase().trim());
+                  
+                  return (
+                    <div 
+                      key={entry.id} 
+                      className={cn(
+                        "flex items-center space-x-3 p-3 rounded-xl border cursor-pointer transition-all", 
+                        isSelected ? "border-blue-600 bg-blue-50" : "bg-white hover:border-blue-200"
+                      )} 
+                      onClick={() => {
+                        if (isSelected) {
+                          setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name.toLowerCase().trim() !== entry.trainee.name.toLowerCase().trim()));
+                        } else {
+                          setSelectedTraineesForImport(prev => [...prev, entry]);
+                        }
+                      }}
+                    >
+                      <Checkbox 
+                        checked={isSelected} 
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            if (!isSelected) setSelectedTraineesForImport(prev => [...prev, entry]);
+                          } else {
+                            setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name.toLowerCase().trim() !== entry.trainee.name.toLowerCase().trim()));
+                          }
+                        }}
+                      />
+                      <div className="flex flex-col">
+                        <span className="text-xs font-black uppercase">{entry.trainee.name}</span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase">{entry.source}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {availableSelectionTrainees.length === 0 && (
+                  <div className="py-20 text-center text-slate-400 italic text-sm">Nessun corsista trovato in altre righe o nell'organigramma.</div>
+                )}
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0">
+              <Button variant="ghost" onClick={() => { setIsTraineeSelectionModalOpen(false); setSelectedTraineesForImport([]); }}>Annulla</Button>
+              <Button onClick={handleConfirmTraineeSelection} disabled={selectedTraineesForImport.length === 0} className="bg-blue-600 text-white font-black px-10 h-12 rounded-xl">Importa Selezionati</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
