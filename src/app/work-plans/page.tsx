@@ -31,7 +31,6 @@ import {
   ClipboardCheck,
   Layers,
   Beaker,
-  FilterX,
   Settings2,
   Eye,
   CheckCircle,
@@ -51,7 +50,9 @@ import {
   Globe,
   Archive,
   RotateCcw,
-  GripVertical
+  GripVertical,
+  User,
+  ListTodo
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -79,6 +80,7 @@ import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -129,7 +131,7 @@ export default function WorkPlansPage() {
   const { jobs, updateJob, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, categories, inspectionSettings, checklistTemplates } = useServices();
+  const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
@@ -151,7 +153,11 @@ export default function WorkPlansPage() {
   // Drag & Drop State
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
 
-  // Browser Filters
+  // Filters for Piani di Lavoro
+  const [planSearchQuery, setPlanSearchQuery] = useState("");
+  const [planConsultantFilter, setPlanConsultantFilter] = useState("all");
+
+  // Browser Filters (for Composition)
   const [browserSearch, setBrowserSearch] = useState("");
   const [browserDateFrom, setBrowserDateFrom] = useState("");
   const [browserDateTo, setBrowserDateTo] = useState("");
@@ -239,12 +245,16 @@ export default function WorkPlansPage() {
       base = workPlans.filter(p => p.createdBy === currentUserProfile.id);
     }
 
-    if (activeListTab === 'active') {
-      return base.filter(p => p.status !== 'archived');
-    } else {
-      return base.filter(p => p.status === 'archived');
-    }
-  }, [workPlans, currentUserProfile, isAdminOrOffice, activeListTab]);
+    const currentTabPlans = activeListTab === 'active' 
+      ? base.filter(p => p.status !== 'archived') 
+      : base.filter(p => p.status === 'archived');
+
+    return currentTabPlans.filter(p => {
+      const matchesSearch = p.title.toLowerCase().includes(planSearchQuery.toLowerCase());
+      const matchesConsultant = planConsultantFilter === "all" || p.createdBy === planConsultantFilter;
+      return matchesSearch && matchesConsultant;
+    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [workPlans, currentUserProfile, isAdminOrOffice, activeListTab, planSearchQuery, planConsultantFilter]);
 
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
@@ -582,43 +592,6 @@ export default function WorkPlansPage() {
     printWindow.document.close();
   };
 
-  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !targetTraineeItemId) return;
-    setIsScanningTrainees(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      try {
-        const result = await extractTraineeData({ imageDataUri: base64 });
-        if (result.trainees?.length > 0) {
-          const ex = result.trainees[0];
-          setTraineeForm({ ...traineeForm, name: ex.name || "", birthPlace: ex.birthPlace || "", birthDate: ex.birthDate || "", email: ex.email || traineeForm.email, phone: ex.phone || traineeForm.phone });
-          toast({ title: "Dati Estratti" });
-        }
-      } catch (err) { toast({ title: "Errore AI Scan", variant: "destructive" }); }
-      finally { setIsScanningTrainees(false); }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const openManageModal = (item: any) => {
-    setSelectedManageItem(item);
-    setNewStatus(item.status);
-    setEditDeadline(item.deadline);
-    setEditPrice(item.price.toString());
-    
-    const service = catalogServices.find(s => s.id === item.serviceId);
-    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
-    
-    setEditDuration(movementDuration);
-    setEditNotes(item.assignmentNotes || "");
-    setEditSuggestedPoint(item.suggestedPoint || "");
-    setNonRenewalReason("");
-    setSyncFuture(true);
-    setIsManageModalOpen(true);
-  };
-
   const handleArchivePlan = (id: string, archive: boolean) => {
     updateWorkPlan(id, { status: archive ? 'archived' : 'active' });
     toast({ 
@@ -640,7 +613,45 @@ export default function WorkPlansPage() {
           <Button onClick={() => setIsCreateModalOpen(true)} className="rounded-xl shadow-lg h-11 px-8 gap-2 font-black"><Plus className="h-4 w-4" /> Nuovo Piano</Button>
         </div>
 
-        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div className="space-y-1.5 lg:col-span-2">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Cerca Piano</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Nome del piano..." 
+                  className="pl-9 h-11 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold" 
+                  value={planSearchQuery}
+                  onChange={e => setPlanSearchQuery(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {isAdminOrOffice && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Consulente / Creatore</Label>
+                <Select value={planConsultantFilter} onValueChange={setPlanConsultantFilter}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-100 border-none text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="flex gap-2 h-11">
+              <Button variant="ghost" className="flex-1 h-full uppercase font-black text-[10px] gap-2" onClick={() => { setPlanSearchQuery(""); setPlanConsultantFilter("all"); }}>
+                <X className="h-3 w-3" /> Reset Filtri
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6 focus-visible:ring-0">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
             <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <CalendarRange className="h-4 w-4" /> Piani Attivi
@@ -650,71 +661,130 @@ export default function WorkPlansPage() {
             </TabsTrigger>
           </TabsList>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 animate-in fade-in">
-            {accessiblePlans.map(plan => {
-              const progress = plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0;
-              const creator = users.find(u => u.id === plan.createdBy);
-              
-              return (
-                <Card key={plan.id} className="p-8 rounded-[3rem] bg-white border-none shadow-xl hover:shadow-2xl transition-all group flex flex-col gap-6 relative overflow-hidden h-full">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-slate-50 text-primary rounded-2xl border"><CalendarRange className="h-6 w-6" /></div>
-                      <div className="flex flex-col">
-                        <span className="text-2xl font-black text-primary leading-none">{progress}%</span>
-                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Avanzamento</p>
-                      </div>
-                    </div>
-                    {plan.status === 'archived' ? (
-                      <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 bg-slate-50 text-slate-500">Archiviato</Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 bg-primary/5 text-primary">{plan.status}</Badge>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-black uppercase text-xl text-slate-800 leading-tight line-clamp-2">{plan.title}</h3>
-                    <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> {plan.startDate} — {plan.endDate}</p>
-                    {isAdminOrOffice && (
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mt-2">Creato da: {creator?.name || 'Sistema'}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between pt-4 border-t border-dashed mt-auto">
-                    <div className="text-left">
-                      <span className="text-2xl font-black text-slate-800">{plan.completedItemIds?.length || 0}<span className="text-sm font-bold text-slate-300 mx-1">/</span><span className="text-lg font-black text-slate-400">{plan.itemIds?.length || 0}</span></span>
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Lavorazioni</p>
-                    </div>
-                    <div className="flex gap-2">
-                      {plan.status !== 'archived' ? (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-slate-500 rounded-2xl border border-slate-100 hover:bg-slate-50" onClick={() => handleArchivePlan(plan.id, true)} title="Archivia Piano"><Archive className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive rounded-2xl hover:bg-red-50" onClick={() => deleteWorkPlan(plan.id)} title="Elimina"><Trash2 className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-primary rounded-2xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Esegui/Visualizza"><Eye className="h-5 w-5" /></Button>
-                          <Button variant="outline" size="icon" className="h-11 w-11 rounded-2xl shadow-sm" onClick={() => setActivePlanId(plan.id)} title="Componi Piano"><Settings2 className="h-5 w-5" /></Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-green-600 rounded-2xl border border-green-100 hover:bg-green-50" onClick={() => handleArchivePlan(plan.id, false)} title="Ripristina Piano"><RotateCcw className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-primary rounded-2xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Visualizza Storico"><Eye className="h-5 w-5" /></Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </Card>
-              );
-            })}
-            {accessiblePlans.length === 0 && (
-              <div className="col-span-full py-20 text-center bg-white rounded-[3rem] border-2 border-dashed">
-                <CalendarRange className="h-12 w-12 text-slate-200 mx-auto mb-4" />
-                <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessun piano di lavoro trovato</p>
-              </div>
-            )}
-          </div>
+          <Card className="shadow-sm border-none bg-white overflow-hidden rounded-[2.5rem]">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-14">
+                    <TableHead className="pl-8 font-black uppercase text-[10px] w-[150px]">Status / Progress</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Titolo Piano</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Periodo Operativo</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Creato Da</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] text-center">Lavorazioni</TableHead>
+                    <TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {accessiblePlans.map(plan => {
+                    const total = plan.itemIds?.length || 0;
+                    const completed = plan.completedItemIds?.length || 0;
+                    const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+                    const creator = users.find(u => u.id === plan.createdBy);
+                    
+                    return (
+                      <TableRow key={plan.id} className="hover:bg-slate-50/50 h-20 transition-colors group">
+                        <TableCell className="pl-8">
+                          <div className="flex flex-col gap-1.5 w-24">
+                            <div className="flex justify-between items-center text-[9px] font-black uppercase">
+                              <span className="text-primary">{progress}%</span>
+                            </div>
+                            <Progress value={progress} className="h-1.5 shadow-inner" />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-black text-sm uppercase text-slate-800 leading-tight">{plan.title}</span>
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter mt-1">{plan.id}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                            <Calendar className="h-3.5 w-3.5 text-primary opacity-50" />
+                            <span>{plan.startDate}</span>
+                            <ArrowRight className="h-3 w-3 opacity-20" />
+                            <span>{plan.endDate}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-primary border shadow-sm">
+                              <User className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-[10px] font-black uppercase text-slate-600">{creator?.name || 'Sistema'}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="font-black text-[10px] bg-slate-50 border-slate-200 text-slate-500 h-6 px-3">
+                            {completed} / {total}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right pr-8">
+                          <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {plan.status !== 'archived' ? (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewPlanId(plan.id)} title="Esegui Piano">
+                                  <Eye className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-600 hover:bg-slate-100 rounded-xl" onClick={() => setActivePlanId(plan.id)} title="Modifica Lista">
+                                  <Settings2 className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-500 hover:bg-slate-100 rounded-xl" onClick={() => handleArchivePlan(plan.id, true)} title="Archivia">
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewPlanId(plan.id)} title="Visualizza Storico">
+                                  <Eye className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-green-600 hover:bg-green-50 rounded-xl" onClick={() => handleArchivePlan(plan.id, false)} title="Ripristina">
+                                  <RotateCcw className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" title="Elimina">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black uppercase">Elimina Piano</AlertDialogTitle>
+                                  <AlertDialogDescription>Stai per eliminare definitivamente il piano <strong>{plan.title}</strong>. Le scadenze all'interno torneranno disponibili nello scadenzario.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteWorkPlan(plan.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Piano</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {accessiblePlans.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-64 text-center">
+                        <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground opacity-30">
+                          <CalendarRange className="h-12 w-12" />
+                          <p className="text-sm font-black uppercase tracking-widest">Nessun piano trovato</p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </Tabs>
 
         {/* Modal Gestione Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Settings2 className="h-8 w-8" /></div>
                 <div><DialogTitle className="text-2xl font-black">Componi Piano di Lavoro</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Piano: {activePlan?.title}</p></div>
@@ -809,11 +879,9 @@ export default function WorkPlansPage() {
                       draggedItemIndex === idx && "opacity-20 border-2 border-dashed border-primary"
                     )}>
                       <div className="p-8 flex flex-col md:flex-row gap-8 items-start">
-                        {/* Drag Handle */}
                         <div className="hidden md:flex items-center self-stretch pr-4 cursor-grab active:cursor-grabbing text-slate-300 hover:text-primary transition-colors">
                           <GripVertical className="h-6 w-6" />
                         </div>
-
                         <div className="flex flex-col items-center gap-3 pt-1">
                           <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => toggleItemCompletionInPlan(item.uniqueId)} className="h-14 w-14 rounded-[1.25rem] border-2 shadow-sm" />
                           <div className="flex flex-col gap-1 mt-2">
@@ -907,14 +975,14 @@ export default function WorkPlansPage() {
                           <Textarea disabled={!isAdminOrOffice} value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
                         </div>
                       )}
-                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni aggiuntive..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
                 {isAdminOrOffice && newStatus !== 'not_renewed' && (
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} disabled={!isAdminOrOffice} /></div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
                       <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
                         <Select value={editDuration} onValueChange={setEditDuration} disabled={!isAdminOrOffice}>
                           <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
@@ -950,9 +1018,25 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*,.pdf" 
+          onChange={handleTraineeAiScan} 
+        />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeExcelInputRef} 
+          accept=".xlsx,.xls" 
+          onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} 
+        />
       </div>
     </DashboardLayout>
   );
+}
+
+function isValidDate(d: any) {
+  return d instanceof Date && !isNaN(d.getTime());
 }
