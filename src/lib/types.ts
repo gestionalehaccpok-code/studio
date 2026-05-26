@@ -304,6 +304,15 @@ export interface WorkOrder {
   dueDate: string;
 }
 
+export interface ManualWorkPlanItem {
+  id: string;
+  clientName: string;
+  address: string;
+  city: string;
+  price: number;
+  notes: string;
+}
+
 export interface WorkPlan {
   id: string;
   title: string;
@@ -311,7 +320,8 @@ export interface WorkPlan {
   endDate: string;
   createdBy: string;
   createdAt: string;
-  itemIds: string[]; // uniqueIds: jobId-itemIndex
+  itemIds: string[]; // uniqueIds: jobId-itemIndex OR manual item IDs
+  manualItems?: ManualWorkPlanItem[];
   completedItemIds?: string[]; // IDs of items completed within this plan
   status: 'draft' | 'active' | 'completed' | 'archived';
 }
