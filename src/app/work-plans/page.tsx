@@ -57,7 +57,10 @@ import {
   Pizza,
   FlaskConical,
   Filter,
-  ArrowUpDown
+  ArrowUpDown,
+  AlertTriangle,
+  Receipt,
+  Wallet
 } from "lucide-react";
 import { 
   AlertDialog, 
@@ -77,7 +80,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths } from "date-fns";
+import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, differenceInDays } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,7 +89,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { WorkPlan, ContractLineItem, Contract, ManualWorkPlanItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -130,7 +133,7 @@ export default function WorkPlansPage() {
   const { jobs, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
@@ -160,8 +163,7 @@ export default function WorkPlansPage() {
 
   // Filtri Browser Composizione Piano
   const [browserSearch, setBrowserSearch] = useState("");
-  const [browserTypeFilter, setBrowserTypeFilter] = useState("all");
-  const [browserSamplingTypeFilter, setBrowserSamplingTypeFilter] = useState("all");
+  const [browserCombinedFilter, setBrowserCombinedFilter] = useState("all");
   const [browserRegionFilter, setBrowserRegionFilter] = useState("all");
   const [browserProvinceFilter, setBrowserProvinceFilter] = useState("all");
   const [browserCityFilter, setBrowserCityFilter] = useState("all");
@@ -173,6 +175,52 @@ export default function WorkPlansPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  const calculateTotalLordoForContract = (contract: Contract) => {
+    const items = contract.items || [];
+    const adjType = contract.adjustmentType || 'none';
+    const adjPerc = contract.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+    let totalTaxable = 0;
+    let totalVat = 0;
+    items.forEach(item => {
+      const billableCount = (item.trainees && item.trainees.length > 0) ? item.trainees.filter(t => !t.isFree).length : (item.qty || 1);
+      const itemBase = item.price * billableCount;
+      const itemAdjustedTaxable = itemBase * adjFactor;
+      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+      totalTaxable += itemAdjustedTaxable;
+      totalVat += itemVat;
+    });
+    return totalTaxable + totalVat;
+  };
+
+  const clientFinancialStatus = useMemo(() => {
+    if (!isMounted) return {};
+    const statusMap: Record<string, { residual: number, overdue: number }> = {};
+    const now = startOfDay(new Date());
+
+    jobs.filter(j => j.status === 'active' || j.status === 'archived').forEach(j => {
+      if (!j.clientId) return;
+      if (!statusMap[j.clientId]) statusMap[j.clientId] = { residual: 0, overdue: 0 };
+
+      const totalLordo = calculateTotalLordoForContract(j);
+      const initial = j.initialPayment || 0;
+      const extraPayments = (j.payments || []).reduce((acc, p) => acc + p.amount, 0);
+      const paidInstallments = (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
+      const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
+
+      if (residual > 0.01) {
+        const jobDate = parseISO(j.startDate);
+        const daysPassed = differenceInDays(now, jobDate);
+        if (daysPassed > 60 && !(j.installments && j.installments.length > 0)) {
+          statusMap[j.clientId].overdue += residual;
+        } else {
+          statusMap[j.clientId].residual += residual;
+        }
+      }
+    });
+    return statusMap;
+  }, [jobs, isMounted]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser || !users.length) return null;
@@ -241,13 +289,23 @@ export default function WorkPlansPage() {
         if (activePlan?.itemIds?.includes(uniqueId)) return;
 
         const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
-        
-        // Filtro Tipologia Servizio
-        if (browserTypeFilter === 'sampling' && !isSampling) return;
-        if (browserTypeFilter === 'service' && isSampling) return;
+        const service = catalogServices.find(s => s.id === item.serviceId);
+        const category = service?.category || "Altro";
+        const finStatus = clientFinancialStatus[client.id] || { residual: 0, overdue: 0 };
 
-        // Filtro Tipologia Campionamento
-        if (browserSamplingTypeFilter !== 'all' && item.serviceId !== browserSamplingTypeFilter) return;
+        // FILTRO COMBINATO TIPO SERVIZIO / CATEGORIA / FINANZIARIO
+        if (browserCombinedFilter !== 'all') {
+          if (browserCombinedFilter === 'TAMPONI' || browserCombinedFilter === 'ACQUA' || browserCombinedFilter === 'ALIMENTI') {
+            if (item.serviceId !== browserCombinedFilter) return;
+          } else if (browserCombinedFilter === 'residui') {
+            if (finStatus.residual <= 0.01) return;
+          } else if (browserCombinedFilter === 'insoluti') {
+            if (finStatus.overdue <= 0.01) return;
+          } else {
+            // È una categoria
+            if (category !== browserCombinedFilter) return;
+          }
+        }
 
         // Filtri Geografici
         if (browserRegionFilter !== 'all' && (PROVINCE_TO_REGION[client.province?.toUpperCase() || ""] || "") !== browserRegionFilter) return;
@@ -275,13 +333,14 @@ export default function WorkPlansPage() {
         items.push({
           uniqueId, jobId: job.id, itemIndex: index, clientName: client.name,
           serviceName: item.name, deadline: item.plannedDeadline, status: item.status,
-          city: client.city, province: client.province, isSampling, price: item.price || 0, type: 'service'
+          city: client.city, province: client.province, isSampling, price: item.price || 0, type: 'service',
+          financials: finStatus
         });
       });
     });
 
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, clients, isMounted, isAdminOrOffice, teamIds, activePlan, browserSearch, browserTypeFilter, browserSamplingTypeFilter, browserRegionFilter, browserProvinceFilter, browserCityFilter, browserDateFrom, browserDateTo, browserMinPrice, browserMaxPrice, isJobsLoading]);
+  }, [jobs, clients, isMounted, isAdminOrOffice, teamIds, activePlan, browserSearch, browserCombinedFilter, browserRegionFilter, browserProvinceFilter, browserCityFilter, browserDateFrom, browserDateTo, browserMinPrice, browserMaxPrice, isJobsLoading, catalogServices, clientFinancialStatus]);
 
   const viewingPlanItems = useMemo(() => {
     if (!viewingPlan || !viewingPlan.itemIds) return [];
@@ -314,7 +373,8 @@ export default function WorkPlansPage() {
             assignmentNotes: item.assignmentNotes,
             suggestedPoint: item.suggestedPoint,
             trainees: item.trainees,
-            isFormazione: item.name.toLowerCase().includes('corso')
+            isFormazione: item.name.toLowerCase().includes('corso'),
+            address: client?.address || ""
           });
         }
       }
@@ -543,14 +603,31 @@ export default function WorkPlansPage() {
                       <SelectContent><SelectItem value="all">Tutte</SelectItem>{browserAvailableCities.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Tipo Servizio</Label>
-                    <Select value={browserTypeFilter} onValueChange={setBrowserTypeFilter}>
+                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Tipo Servizio / Area</Label>
+                    <Select value={browserCombinedFilter} onValueChange={setBrowserCombinedFilter}>
                       <SelectTrigger className="h-9 text-[10px]"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="service">Standard</SelectItem><SelectItem value="sampling">Campionamento</SelectItem></SelectContent>
+                      <SelectContent>
+                        <SelectItem value="all" className="font-bold">Tutti i Servizi</SelectItem>
+                        <SelectGroup>
+                          <SelectLabel className="text-[9px] uppercase opacity-50 px-2 pt-2">Categorie Standard</SelectLabel>
+                          {categories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                        </SelectGroup>
+                        <SelectGroup>
+                          <SelectLabel className="text-[9px] uppercase opacity-50 px-2 pt-2">Campionamenti Tecnici</SelectLabel>
+                          <SelectItem value="TAMPONI">Tamponi Ambientali</SelectItem>
+                          <SelectItem value="ACQUA">Prelievi Acqua</SelectItem>
+                          <SelectItem value="ALIMENTI">Prelievi Alimenti</SelectItem>
+                        </SelectGroup>
+                        <SelectGroup>
+                          <SelectLabel className="text-[9px] uppercase opacity-50 px-2 pt-2">Gestione Incassi</SelectLabel>
+                          <SelectItem value="residui" className="text-blue-600 font-bold">Clienti con Residuo</SelectItem>
+                          <SelectItem value="insoluti" className="text-red-600 font-bold">Clienti con Insoluti</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-blue-600">Costo Min (€)</Label><Input type="number" className="h-9 text-[10px] bg-slate-50 border-none" value={browserMinPrice} onChange={e=>setBrowserMinPrice(e.target.value)} /></div>
-                  <div className="flex items-end"><Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch("");setBrowserTypeFilter("all");setBrowserSamplingTypeFilter("all");setBrowserRegionFilter("all");setBrowserProvinceFilter("all");setBrowserCityFilter("all");setBrowserDateFrom("");setBrowserDateTo("");setBrowserMinPrice("");setBrowserMaxPrice("");}} className="h-9 w-full text-[9px] font-black uppercase gap-2"><FilterX className="h-3 w-3" /> Reset</Button></div>
+                  <div className="flex items-end"><Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch("");setBrowserCombinedFilter("all");setBrowserRegionFilter("all");setBrowserProvinceFilter("all");setBrowserCityFilter("all");setBrowserDateFrom("");setBrowserDateTo("");setBrowserMinPrice("");setBrowserMaxPrice("");}} className="h-9 w-full text-[9px] font-black uppercase gap-2"><FilterX className="h-3 w-3" /> Reset</Button></div>
                 </div>
               </div>
               <ScrollArea className="flex-1 p-8">
@@ -558,7 +635,11 @@ export default function WorkPlansPage() {
                   {availableMovements.map(m => (
                     <Card key={m.uniqueId} className="p-5 rounded-3xl hover:border-primary cursor-pointer transition-all bg-white group flex items-center justify-between border-2 border-transparent shadow-md hover:shadow-xl" onClick={() => { if (!activePlan) return; const currentIds = activePlan.itemIds || []; if (currentIds.includes(m.uniqueId)) return; updateWorkPlan(activePlan.id, { itemIds: [...currentIds, m.uniqueId] }); toast({ title: "Movimento Aggiunto" }); }}>
                       <div className="min-w-0 pr-4">
-                        <p className="font-black text-xs uppercase text-slate-800 truncate mb-1">{m.clientName}</p>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="font-black text-xs uppercase text-slate-800 truncate">{m.clientName}</p>
+                          {m.financials.overdue > 0 && <Badge className="bg-red-500 text-[7px] h-3.5 px-1 font-black">INSOLUTO</Badge>}
+                          {m.financials.residual > 0 && m.financials.overdue === 0 && <Badge className="bg-blue-500 text-[7px] h-3.5 px-1 font-black">RESIDUO</Badge>}
+                        </div>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase truncate">{m.serviceName}</p>
                         <div className="flex flex-wrap items-center gap-2 mt-4">
                           <span className="text-[9px] font-black text-primary bg-primary/5 px-2 py-0.5 rounded-full flex items-center gap-1"><Calendar className="h-2 w-2" />{m.deadline}</span>
@@ -591,8 +672,9 @@ export default function WorkPlansPage() {
                   <div className="p-3 bg-white/20 text-white rounded-2xl shadow-inner"><Eye className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">{viewingPlan?.title}</DialogTitle><p className="text-[10px] font-bold uppercase opacity-70 tracking-widest">{viewingPlan?.startDate} — {viewingPlan?.endDate}</p></div>
                 </div>
-                <div className="flex items-center gap-6">
+                <div className="flex items-center gap-4">
                   <Button onClick={()=>setIsManualModalOpen(true)} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-6"><Plus className="h-4 w-4" /> Intervento Rapido</Button>
+                  <div className="h-10 w-px bg-white/20" />
                   <div className="text-right">
                     <p className="text-3xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
                     <p className="text-[9px] font-black uppercase opacity-60 tracking-[0.2em]">Completati</p>
