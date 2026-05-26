@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -52,7 +53,10 @@ import {
   RotateCcw,
   GripVertical,
   User,
-  ListTodo
+  ListTodo,
+  Pencil,
+  ChevronsLeft,
+  ChevronsRight
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -200,8 +204,12 @@ export default function WorkPlansPage() {
     try {
       if (dateStr.includes('-')) {
         const parts = dateStr.split('-');
-        if (parts[0].length === 4) return format(parseISO(dateStr), "dd-MM-yyyy");
-        return dateStr;
+        if (parts[0].length === 4) {
+          const d = parseISO(dateStr);
+          if (isValid(d)) return format(d, "dd-MM-yyyy");
+        } else if (parts[2].length === 4) {
+          return dateStr;
+        }
       }
       return dateStr;
     } catch (e) {
@@ -777,6 +785,20 @@ export default function WorkPlansPage() {
                   )}
                 </TableBody>
               </Table>
+              <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+                <div className="text-xs font-bold text-slate-500">Mostrati {accessiblePlans.length} piani</div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2">
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-xs font-bold text-slate-400">/</span>
+                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                  </div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
@@ -1037,6 +1059,4 @@ export default function WorkPlansPage() {
   );
 }
 
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
-}
+function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
