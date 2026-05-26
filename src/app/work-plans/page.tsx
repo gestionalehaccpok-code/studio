@@ -51,6 +51,17 @@ import {
   User,
   ListTodo
 } from "lucide-react";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle, 
+  AlertDialogTrigger 
+} from "@/components/ui/alert-dialog";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -72,8 +83,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import * as XLSX from 'xlsx';
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -99,7 +108,6 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 };
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
-const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
@@ -129,8 +137,6 @@ export default function WorkPlansPage() {
 
   // Filtri Browser Composizione
   const [browserSearch, setBrowserSearch] = useState("");
-  const [browserDateFrom, setBrowserDateFrom] = useState("");
-  const [browserDateTo, setBrowserDateTo] = useState("");
   const [browserTypeFilter, setBrowserTypeFilter] = useState("all");
   const [browserRegionFilter, setBrowserRegionFilter] = useState("all");
   const [browserProvinceFilter, setBrowserProvinceFilter] = useState("all");
@@ -199,14 +205,12 @@ export default function WorkPlansPage() {
     if (!isMounted || isJobsLoading) return [];
     const items: any[] = [];
     
-    const myIds = isAdminOrOffice ? [] : teamIds;
-
     const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
     scheduledJobs.forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
       if (!client || client.isArchived) return;
       
-      // Controllo permessi
+      // Controllo permessi: solo i propri clienti o quelli del team
       if (!isAdminOrOffice && !teamIds.includes(job.createdBy || "")) {
         const isClientAssigned = (client.assignedUserIds || []).some(id => teamIds.includes(id));
         if (!isClientAssigned) return;
@@ -221,7 +225,6 @@ export default function WorkPlansPage() {
         
         if (browserTypeFilter === 'sampling' && !isSampling) return;
         if (browserTypeFilter === 'service' && isSampling) return;
-        if (browserTypeFilter === 'incasso') return;
 
         if (browserRegionFilter !== 'all' && (PROVINCE_TO_REGION[client.province?.toUpperCase() || ""] || "") !== browserRegionFilter) return;
         if (browserProvinceFilter !== 'all' && client.province?.toUpperCase() !== browserProvinceFilter) return;
@@ -510,7 +513,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Composizione Piano (Usa logica esistente ma integrata) */}
+        {/* Modal Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -530,19 +533,23 @@ export default function WorkPlansPage() {
                    <Select value={browserTypeFilter} onValueChange={setBrowserTypeFilter}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="TIPO" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="service">Servizi</SelectItem><SelectItem value="sampling">Campioni</SelectItem></SelectContent></Select>
                    <Select value={browserRegionFilter} onValueChange={v=>{setBrowserRegionFilter(v); setBrowserProvinceFilter('all'); setBrowserCityFilter('all');}}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="REGIONE" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(r=><SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
                    <Select value={browserProvinceFilter} onValueChange={v=>{setBrowserProvinceFilter(v); setBrowserCityFilter('all');}} disabled={browserRegionFilter==='all'}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="PROVINCIA" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{Array.from(new Set(clients.filter(c=>browserRegionFilter==='all'||PROVINCE_TO_REGION[c.province?.toUpperCase()]===browserRegionFilter).map(c=>c.province?.toUpperCase()))).filter(Boolean).sort().map(p=><SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
-                   <Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch(""); setBrowserTypeFilter("all"); setBrowserRegionFilter("all"); setBrowserProvinceFilter("all"); setBrowserCityFilter("all");}} className="h-9 text-[9px] font-black uppercase gap-1.5"><X className="h-3 w-3" /> Reset</Button>
+                   <Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch(""); setBrowserTypeFilter("all"); setBrowserRegionFilter("all"); setBrowserProvinceFilter("all"); setBrowserCityFilter("all");}} className="h-9 text-[9px] font-black uppercase gap-1.5"><RefreshCw className="h-3 w-3" /> Reset</Button>
                 </div>
               </div>
               <ScrollArea className="flex-1 p-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {availableMovements.map(m => (
-                    <Card key={m.uniqueId} className="p-5 rounded-3xl hover:border-primary cursor-pointer transition-all bg-white group flex items-center justify-between border-2 border-transparent shadow-sm" onClick={() => {
-                      if (!activePlan) return;
-                      const currentIds = activePlan.itemIds || [];
-                      if (currentIds.includes(m.uniqueId)) return;
-                      updateWorkPlan(activePlan.id, { itemIds: [...currentIds, m.uniqueId] });
-                      toast({ title: "Aggiunto", description: "Scadenza inserita nel piano." });
-                    }}>
+                    <Card 
+                      key={m.uniqueId} 
+                      className="p-5 rounded-3xl hover:border-primary cursor-pointer transition-all bg-white group flex items-center justify-between border-2 border-transparent shadow-sm" 
+                      onClick={() => {
+                        if (!activePlan) return;
+                        const currentIds = activePlan.itemIds || [];
+                        if (currentIds.includes(m.uniqueId)) return;
+                        updateWorkPlan(activePlan.id, { itemIds: [...currentIds, m.uniqueId] });
+                        toast({ title: "Aggiunto", description: "Scadenza inserita nel piano." });
+                      }}
+                    >
                       <div className="min-w-0 pr-4">
                         <p className="font-black text-[11px] uppercase text-slate-800 leading-tight truncate">{m.clientName}</p>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase truncate mt-1">{m.serviceName}</p>
@@ -554,6 +561,11 @@ export default function WorkPlansPage() {
                       <div className="h-9 w-9 rounded-xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm"><Plus className="h-4 w-4" /></div>
                     </Card>
                   ))}
+                  {availableMovements.length === 0 && (
+                    <div className="col-span-full py-12 text-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed">
+                      <p className="text-[10px] font-black uppercase text-slate-300 tracking-tighter">Nessuna scadenza disponibile con i filtri attuali</p>
+                    </div>
+                  )}
                 </div>
               </ScrollArea>
             </div>
