@@ -60,7 +60,9 @@ import {
   ArrowUpDown,
   AlertTriangle,
   Receipt,
-  Wallet
+  Wallet,
+  Zap,
+  Sparkles
 } from "lucide-react";
 import { 
   AlertDialog, 
@@ -78,6 +80,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, differenceInDays } from "date-fns";
@@ -86,14 +89,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { WorkPlan, ContractLineItem, Contract, ManualWorkPlanItem } from "@/lib/types";
+import { WorkPlan, ContractLineItem, Contract, ManualWorkPlanItem, TraineeInfo, Service } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { reconcileSchedule, type ScheduleReconcilerOutput } from "@/ai/flows/ai-schedule-reconciler";
@@ -159,7 +162,7 @@ function FilterX(props: any) {
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
-  const { jobs, isLoading: isJobsLoading } = useJobs();
+  const { jobs, isLoading: isJobsLoading, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories, inspectionSettings, companySettings } = useServices();
@@ -467,7 +470,7 @@ export default function WorkPlansPage() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
-    const logoUrl = companySettings.logoUrl || "https://chemichal.net/wp-content/uploads/2026/03/logo_chemichal_standard_solo_logo-scaled.png";
+    const logoUrl = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
     const planDate = viewingPlan.startDate === viewingPlan.endDate 
       ? format(parseISO(viewingPlan.startDate), 'dd/MM/yyyy')
       : `${format(parseISO(viewingPlan.startDate), 'dd/MM/yyyy')} — ${format(parseISO(viewingPlan.endDate), 'dd/MM/yyyy')}`;
@@ -553,6 +556,13 @@ export default function WorkPlansPage() {
       </html>
     `);
     printWindow.document.close();
+  };
+
+  const safeFormatDate = (dateStr: string) => {
+    if (!dateStr || !isValid(parseISO(dateStr))) return "—";
+    try {
+      return format(parseISO(dateStr), "dd-MM-yyyy");
+    } catch (e) { return "—"; }
   };
 
   const currentDetailItem = useMemo(() => {
@@ -967,3 +977,4 @@ export default function WorkPlansPage() {
     </DashboardLayout>
   );
 }
+
