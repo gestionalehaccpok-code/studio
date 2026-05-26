@@ -460,10 +460,15 @@ function ContrattiContent() {
       let matchesProcessing = true;
       if (processingStatusFilter !== 'all') {
         const isSuspended = j.items?.some(it => it.status === 'suspended');
-        const isCompleted = j.items?.every(it => it.status === 'completed');
+        
+        // Calcolo progresso analitico per il filtraggio richiesto
+        const totalChecks = (j.globalChecklist?.length || 0) + (j.items?.reduce((acc, it) => acc + (it.operationalChecklist?.length || 0), 0) || 0);
+        const doneChecks = (j.globalChecklist?.filter(c => c.completed).length || 0) + (j.items?.reduce((acc, it) => acc + (it.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
+        const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
+
         if (processingStatusFilter === 'suspended') matchesProcessing = isSuspended;
-        else if (processingStatusFilter === 'completed') matchesProcessing = isCompleted && !isSuspended;
-        else if (processingStatusFilter === 'in_progress') matchesProcessing = !isCompleted && !isSuspended;
+        else if (processingStatusFilter === 'completed') matchesProcessing = progress === 100;
+        else if (processingStatusFilter === 'in_progress') matchesProcessing = progress >= 1 && progress < 100;
         else if (processingStatusFilter === 'not_assigned') matchesProcessing = (!j.globalAssignedToIds || j.globalAssignedToIds.length === 0);
       }
 
@@ -1500,9 +1505,9 @@ function ContrattiContent() {
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                 
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Lavorazione</Label>
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Lavorazione</Label>
                   <Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}>
-                    <SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                    <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutti gli stati</SelectItem>
                       <SelectItem value="in_progress" className="text-blue-600 font-bold uppercase text-[10px]">In Corso</SelectItem>
@@ -1593,14 +1598,14 @@ function ContrattiContent() {
                             key={job.id} 
                             className={cn(
                               "hover:bg-slate-50/50 transition-colors h-16 group",
-                              isSuspended && "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 ring-1 ring-inset ring-orange-200"
+                              isSuspended && "bg-orange-50/80 border-orange-200"
                             )}
                           >
                             <TableCell className="pl-6">
                               <div className="flex flex-col">
                                 <div className="flex items-center gap-2">
                                   <span className="font-black text-primary uppercase text-sm">{job.id}</span>
-                                  {isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600 animate-bounce" />}
+                                  {isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600" />}
                                 </div>
                                 {isTakenInCharge && <Badge variant="outline" className="w-fit bg-blue-50 text-blue-700 text-[8px] font-black uppercase px-1.5 h-4 mt-1"><UserCheck className="h-2 w-2 mr-1" /> Presa in carico</Badge>}
                               </div>
@@ -1611,9 +1616,6 @@ function ContrattiContent() {
                               <div className="flex flex-col">
                                 <span className="font-black text-xs text-slate-800">€{lordo.toLocaleString('it-IT')}</span>
                                 {getPaymentBadge(job.paymentStatus)}
-                                {job.paymentStatus !== 'saldato' && collected > 0 && (
-                                  <span className="text-[8px] font-bold text-slate-400 uppercase mt-0.5">Incassato: €{collected.toLocaleString('it-IT')}</span>
-                                )}
                               </div>
                             </TableCell>
                             <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
@@ -3204,12 +3206,160 @@ function ContrattiContent() {
           </DialogContent>
         </Dialog>
 
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
-        <input type="file" className="hidden" ref={attachmentInputRef} onChange={handleUploadAttachment} />
-        <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
-        <input type="file" className="hidden" ref={resolutionFileInputRef} multiple onChange={handleFileChange} />
-        <input type="file" className="hidden" ref={integrationFileInputRef} multiple onChange={handleIntegrationFileChange} />
+        {/* Modal Visualizzazione Incassi */}
+        <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
+                  <Banknote className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Gestione Finanziaria {selectedPaymentContract?.id}</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-green-600 mt-1">Monitoraggio incassi e piano rateale</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-slate-50/30">
+              <div className="p-10 space-y-10">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <Card className="p-6 bg-white border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Totale Contratto (Lordo)</p>
+                    <p className="text-2xl font-black text-slate-800">€{paymentStats.total.toLocaleString('it-IT')}</p>
+                  </Card>
+                  <Card className="p-6 bg-green-50 border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-green-600 mb-1">Totale Incassato</p>
+                    <p className="text-2xl font-black text-green-700">€{paymentStats.paid.toLocaleString('it-IT')}</p>
+                  </Card>
+                  <Card className="p-6 bg-primary/5 border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-primary mb-1">Residuo da Incassare</p>
+                    <p className="text-2xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p>
+                  </Card>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                  <div className="space-y-6">
+                    <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3">
+                      <Wallet className="h-5 w-5 text-green-600" /> Storico Incassi e Registrazione
+                    </h4>
+                    
+                    {isAdminOrOffice && (
+                      <Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
+                            <Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
+                            <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
+                          <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                            <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                              <SelectItem value="assegno">Assegno</SelectItem>
+                              <SelectItem value="contanti">Contanti</SelectItem>
+                              <SelectItem value="carta">Carta di Credito</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
+                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
+                        </div>
+                        <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
+                          <Plus className="h-5 w-5" /> Registra Pagamento
+                        </Button>
+                      </Card>
+                    )}
+
+                    <div className="space-y-3">
+                      <h5 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Storico Movimenti</h5>
+                      <div className="space-y-2">
+                        {selectedPaymentContract?.initialPayment && selectedPaymentContract.initialPayment > 0 && (
+                          <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-2xl border border-green-100 shadow-sm">
+                            <div>
+                              <p className="text-xs font-black text-green-700 uppercase">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')} - Acconto alla stipula</p>
+                              <p className="text-[9px] font-bold text-slate-400">{selectedPaymentContract.startDate}</p>
+                            </div>
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                          </div>
+                        )}
+                        {selectedPaymentContract?.payments?.map(p => (
+                          <div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
+                            <div>
+                              <p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p>
+                              <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
+                            </div>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePaymentEntry(p.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2">
+                        <CalendarDays className="h-5 w-5 text-green-600" /> Piano di Ammortamento
+                      </h4>
+                      {isAdminOrOffice && (
+                        <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600 hover:bg-green-50" onClick={handleAddInstallment}>
+                          <Plus className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata
+                        </Button>
+                      )}
+                    </div>
+                    <div className="space-y-4">
+                      {selectedPaymentContract?.installments?.map((inst, idx) => (
+                        <Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2 transition-all group", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent shadow-sm")}>
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                              <Checkbox checked={inst.paid} onCheckedChange={() => isAdminOrOffice && handleToggleInstallmentPaid(idx)} disabled={!isAdminOrOffice} />
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label>
+                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400">Importo (€)</Label>
+                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              {inst.paid && (
+                                <div className="text-right">
+                                  <p className="text-[8px] font-black text-green-600 uppercase">Incassata il</p>
+                                  <p className="text-[10px] font-bold text-slate-600">{inst.paidDate}</p>
+                                </div>
+                              )}
+                              {isAdminOrOffice && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveInstallment(idx)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" onClick={() => setViewingPaymentsId(null)} className="font-bold rounded-2xl h-12 px-10">Chiudi Gestione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
