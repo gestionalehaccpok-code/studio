@@ -68,16 +68,15 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, parse, startOfMonth, endOfMonth } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { WorkPlan, Installment, ContractLineItem, Contract, TraineeInfo, OperationalChecklistItem, ShipmentList } from "@/lib/types";
+import { WorkPlan, ContractLineItem, Contract } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -109,12 +108,21 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
+function FilterX(props: any) {
+  return (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/>
+      <line x1="18" y1="13" x2="22" y2="17"/>
+      <line x1="22" y1="13" x2="18" y2="17"/>
+    </svg>
+  );
+}
+
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
   const { jobs, updateJob, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, categories } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
@@ -141,6 +149,8 @@ export default function WorkPlansPage() {
   const [browserRegionFilter, setBrowserRegionFilter] = useState("all");
   const [browserProvinceFilter, setBrowserProvinceFilter] = useState("all");
   const [browserCityFilter, setBrowserCityFilter] = useState("all");
+  const [browserDateFrom, setBrowserDateFrom] = useState("");
+  const [browserDateTo, setBrowserDateTo] = useState("");
 
   useEffect(() => {
     setIsMounted(true);
@@ -158,31 +168,25 @@ export default function WorkPlansPage() {
 
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
-  // Team IDs per Capo Area
   const teamIds = useMemo(() => {
     if (!currentUserProfile) return [];
     return [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
   }, [currentUserProfile]);
 
-  // Piani accessibili filtrati per ruolo e gerarchia
   const accessiblePlans = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     
     let base = workPlans;
-    
     if (isCapoArea) {
       base = workPlans.filter(p => teamIds.includes(p.createdBy));
     } else if (!isAdminOrOffice) {
-      // Consulente semplice
       base = workPlans.filter(p => p.createdBy === currentUserProfile.id);
     }
 
-    // Filtro per tab (Attivi vs Archiviati)
     const tabFiltered = activeListTab === 'active' 
       ? base.filter(p => p.status !== 'archived') 
       : base.filter(p => p.status === 'archived');
 
-    // Filtri di ricerca
     return tabFiltered.filter(p => {
       const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCreator = creatorFilter === 'all' || p.createdBy === creatorFilter;
@@ -190,7 +194,6 @@ export default function WorkPlansPage() {
     }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [workPlans, currentUserProfile, isCapoArea, isAdminOrOffice, teamIds, activeListTab, searchQuery, creatorFilter, isMounted]);
 
-  // Lista utenti per il filtro consulente (limitato al team se capoarea)
   const filterableUsers = useMemo(() => {
     if (isAdminOrOffice) return users.filter(u => ['consulente', 'capo area'].includes(u.role));
     if (isCapoArea) return users.filter(u => teamIds.includes(u.id));
@@ -200,7 +203,6 @@ export default function WorkPlansPage() {
   const activePlan = useMemo(() => activePlanId ? workPlans.find(p => p.id === activePlanId) : null, [workPlans, activePlanId]);
   const viewingPlan = useMemo(() => viewPlanId ? workPlans.find(p => p.id === viewPlanId) : null, [workPlans, viewPlanId]);
 
-  // Logica per le scadenze disponibili nella composizione del piano
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
     const items: any[] = [];
@@ -210,7 +212,6 @@ export default function WorkPlansPage() {
       const client = clients.find(c => c.id === job.clientId);
       if (!client || client.isArchived) return;
       
-      // Controllo permessi: solo i propri clienti o quelli del team
       if (!isAdminOrOffice && !teamIds.includes(job.createdBy || "")) {
         const isClientAssigned = (client.assignedUserIds || []).some(id => teamIds.includes(id));
         if (!isClientAssigned) return;
@@ -230,6 +231,15 @@ export default function WorkPlansPage() {
         if (browserProvinceFilter !== 'all' && client.province?.toUpperCase() !== browserProvinceFilter) return;
         if (browserCityFilter !== 'all' && client.city !== browserCityFilter) return;
 
+        if (browserDateFrom || browserDateTo) {
+          try {
+            const itemDate = parseISO(item.plannedDeadline!);
+            const start = browserDateFrom ? startOfDay(parseISO(browserDateFrom)) : new Date(0);
+            const end = browserDateTo ? endOfDay(parseISO(browserDateTo)) : new Date(8640000000000000);
+            if (!isWithinInterval(itemDate, { start, end })) return;
+          } catch (e) { }
+        }
+
         if (browserSearch && !client.name.toLowerCase().includes(browserSearch.toLowerCase()) && !item.name.toLowerCase().includes(browserSearch.toLowerCase())) return;
 
         items.push({
@@ -241,9 +251,8 @@ export default function WorkPlansPage() {
     });
 
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, clients, isMounted, isAdminOrOffice, teamIds, activePlan, browserSearch, browserTypeFilter, browserRegionFilter, browserProvinceFilter, browserCityFilter, isJobsLoading]);
+  }, [jobs, clients, isMounted, isAdminOrOffice, teamIds, activePlan, browserSearch, browserTypeFilter, browserRegionFilter, browserProvinceFilter, browserCityFilter, browserDateFrom, browserDateTo, isJobsLoading]);
 
-  // Risoluzione scadenze del piano in visualizzazione
   const viewingPlanItems = useMemo(() => {
     if (!viewingPlan || !viewingPlan.itemIds) return [];
     const resolvedItems: any[] = [];
@@ -286,7 +295,7 @@ export default function WorkPlansPage() {
     setIsCreateModalOpen(false);
     setNewPlan({ title: "", startDate: format(new Date(), 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') });
     setActivePlanId(plan.id);
-    toast({ title: "Piano creato", description: "Ora puoi aggiungere scadenze alla composizione." });
+    toast({ title: "Piano creato" });
   };
 
   const handleArchivePlan = (id: string, archive: boolean) => {
@@ -299,7 +308,6 @@ export default function WorkPlansPage() {
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
@@ -315,7 +323,6 @@ export default function WorkPlansPage() {
           </Button>
         </div>
 
-        {/* Filtri */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
             <div className="space-y-1.5 md:col-span-2">
@@ -349,7 +356,6 @@ export default function WorkPlansPage() {
           </div>
         </Card>
 
-        {/* Tabella Piani */}
         <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
             <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
@@ -455,7 +461,7 @@ export default function WorkPlansPage() {
                   })}
                   {accessiblePlans.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={isAdminOrOffice || isCapoArea ? 6 : 5} className="h-64 text-center">
+                      <TableCell colSpan={6} className="h-64 text-center">
                         <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                           <CalendarRange className="h-12 w-12 opacity-10" />
                           <p className="text-sm font-black uppercase tracking-widest">Nessun piano trovato</p>
@@ -469,14 +475,11 @@ export default function WorkPlansPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Creazione Piano */}
         <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-10 border-b bg-slate-50/50">
               <div className="flex items-center gap-5">
-                <div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl">
-                  <Plus className="h-8 w-8" />
-                </div>
+                <div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl"><Plus className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-3xl font-black tracking-tight">Nuovo Piano</DialogTitle>
                   <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1">Configurazione Programma Operativo</p>
@@ -486,12 +489,7 @@ export default function WorkPlansPage() {
             <div className="p-10 space-y-8 bg-white">
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Titolo del Programma</Label>
-                <Input 
-                  placeholder="es. Sopralluoghi Settimana 42" 
-                  className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6"
-                  value={newPlan.title}
-                  onChange={e => setNewPlan({...newPlan, title: e.target.value})}
-                />
+                <Input placeholder="es. Sopralluoghi Settimana 42" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" value={newPlan.title} onChange={e => setNewPlan({...newPlan, title: e.target.value})} />
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-2">
@@ -506,14 +504,11 @@ export default function WorkPlansPage() {
             </div>
             <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button>
-              <Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-2xl gap-2 transform hover:scale-105 transition-all">
-                Crea Piano <ChevronRight className="h-5 w-5" />
-              </Button>
+              <Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-2xl gap-2 transform hover:scale-105 transition-all">Crea Piano <ChevronRight className="h-5 w-5" /></Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Modal Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -533,7 +528,7 @@ export default function WorkPlansPage() {
                    <Select value={browserTypeFilter} onValueChange={setBrowserTypeFilter}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="TIPO" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="service">Servizi</SelectItem><SelectItem value="sampling">Campioni</SelectItem></SelectContent></Select>
                    <Select value={browserRegionFilter} onValueChange={v=>{setBrowserRegionFilter(v); setBrowserProvinceFilter('all'); setBrowserCityFilter('all');}}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="REGIONE" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(r=><SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
                    <Select value={browserProvinceFilter} onValueChange={v=>{setBrowserProvinceFilter(v); setBrowserCityFilter('all');}} disabled={browserRegionFilter==='all'}><SelectTrigger className="h-9 text-[10px] font-black uppercase"><SelectValue placeholder="PROVINCIA" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{Array.from(new Set(clients.filter(c=>browserRegionFilter==='all'||PROVINCE_TO_REGION[c.province?.toUpperCase()]===browserRegionFilter).map(c=>c.province?.toUpperCase()))).filter(Boolean).sort().map(p=><SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
-                   <Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch(""); setBrowserTypeFilter("all"); setBrowserRegionFilter("all"); setBrowserProvinceFilter("all"); setBrowserCityFilter("all");}} className="h-9 text-[9px] font-black uppercase gap-1.5"><RefreshCw className="h-3 w-3" /> Reset</Button>
+                   <Button variant="ghost" size="sm" onClick={()=>{setBrowserSearch(""); setBrowserTypeFilter("all"); setBrowserRegionFilter("all"); setBrowserProvinceFilter("all"); setBrowserCityFilter("all"); setBrowserDateFrom(""); setBrowserDateTo("");}} className="h-9 text-[9px] font-black uppercase gap-1.5"><FilterX className="h-3 w-3" /> Reset</Button>
                 </div>
               </div>
               <ScrollArea className="flex-1 p-8">
@@ -561,11 +556,6 @@ export default function WorkPlansPage() {
                       <div className="h-9 w-9 rounded-xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm"><Plus className="h-4 w-4" /></div>
                     </Card>
                   ))}
-                  {availableMovements.length === 0 && (
-                    <div className="col-span-full py-12 text-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed">
-                      <p className="text-[10px] font-black uppercase text-slate-300 tracking-tighter">Nessuna scadenza disponibile con i filtri attuali</p>
-                    </div>
-                  )}
                 </div>
               </ScrollArea>
             </div>
@@ -576,7 +566,6 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Vista Operativa Piano */}
         <Dialog open={!!viewPlanId} onOpenChange={(open) => !open && setViewPlanId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-primary text-white shrink-0 shadow-lg">
@@ -638,8 +627,4 @@ export default function WorkPlansPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
 }
