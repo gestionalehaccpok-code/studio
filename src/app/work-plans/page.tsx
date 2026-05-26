@@ -19,7 +19,6 @@ import {
   Trash2, 
   ChevronRight, 
   Search, 
-  Filter, 
   X, 
   CheckCircle2, 
   Clock, 
@@ -47,7 +46,6 @@ import {
   Globe,
   Archive,
   RotateCcw,
-  GripVertical,
   User,
   ListTodo,
   FileEdit,
@@ -73,10 +71,11 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, parse, startOfMonth, endOfMonth } from "date-fns";
+import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { WorkPlan, ContractLineItem, Contract, ManualWorkPlanItem } from "@/lib/types";
@@ -85,7 +84,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -127,7 +125,6 @@ export default function WorkPlansPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
-  const { catalogServices } = useServices();
   const { toast } = useToast();
 
   const [isMounted, setIsMounted] = useState(false);
@@ -522,7 +519,7 @@ export default function WorkPlansPage() {
                     <TableHeader><TableRow className="bg-slate-50 h-12"><TableHead className="w-12"></TableHead><TableHead className="w-12"></TableHead><TableHead className="font-black uppercase text-[10px] pl-4">Cliente / Località</TableHead><TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead><TableHead className="font-black uppercase text-[10px] text-center">Data</TableHead><TableHead className="font-black uppercase text-[10px] text-right">Costo</TableHead><TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {viewingPlanItems.map((item, idx) => (
-                        <TableRow key={item.uniqueId} className={cn("h-16 transition-all hover:bg-slate-50/50", item.isCompletedInPlan && "opacity-50 grayscale bg-slate-50")}>
+                        <TableRow key={item.uniqueId} className={cn("h-16 transition-all hover:bg-slate-50/50 group", item.isCompletedInPlan && "opacity-50 grayscale bg-slate-50")}>
                           <TableCell className="pl-4">
                             <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => { if (!viewingPlan) return; const current = viewingPlan.completedItemIds || []; const next = current.includes(item.uniqueId) ? current.filter(id => id !== item.uniqueId) : [...current, item.uniqueId]; updateWorkPlan(viewingPlan.id, { completedItemIds: next }); }} />
                           </TableCell>
@@ -606,14 +603,7 @@ export default function WorkPlansPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={()=>setDetailItemId(null)} className="font-black rounded-xl px-12 h-12 uppercase text-[10px]">Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
-
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
       </div>
     </DashboardLayout>
   );
-}
-
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
 }
