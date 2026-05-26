@@ -79,7 +79,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, differenceInDays } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -93,6 +93,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGr
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import * as XLSX from 'xlsx';
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { reconcileSchedule, type ScheduleReconcilerOutput } from "@/ai/flows/ai-schedule-reconciler";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -119,6 +129,25 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
+const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
+
+interface PlannedItem {
+  id: string;
+  name: string;
+  serviceId: string;
+  type: 'service' | 'sampling';
+  category?: string;
+  subcategory?: string;
+  analysisId?: string;
+  duration: number;
+  startDate: string;
+  repetitions: number;
+  price: number;
+  trainees?: TraineeInfo[];
+  description?: string;
+  suggestedPoint?: string;
+}
+
 function FilterX(props: any) {
   return (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -133,10 +162,11 @@ export default function WorkPlansPage() {
   const { jobs, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, categories } = useServices();
+  const { services: catalogServices, categories, inspectionSettings, companySettings } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
-
+  
   const [isMounted, setIsMounted] = useState(false);
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
   const [viewPlanId, setViewPlanId] = useState<string | null>(null);
@@ -293,7 +323,7 @@ export default function WorkPlansPage() {
         const category = service?.category || "Altro";
         const finStatus = clientFinancialStatus[client.id] || { residual: 0, overdue: 0 };
 
-        // FILTRO COMBINATO TIPO SERVIZIO / CATEGORIA / FINANZIARIO
+        // FILTRO COMBINATO
         if (browserCombinedFilter !== 'all') {
           if (browserCombinedFilter === 'TAMPONI' || browserCombinedFilter === 'ACQUA' || browserCombinedFilter === 'ALIMENTI') {
             if (item.serviceId !== browserCombinedFilter) return;
@@ -302,22 +332,18 @@ export default function WorkPlansPage() {
           } else if (browserCombinedFilter === 'insoluti') {
             if (finStatus.overdue <= 0.01) return;
           } else {
-            // È una categoria
             if (category !== browserCombinedFilter) return;
           }
         }
 
-        // Filtri Geografici
         if (browserRegionFilter !== 'all' && (PROVINCE_TO_REGION[client.province?.toUpperCase() || ""] || "") !== browserRegionFilter) return;
         if (browserProvinceFilter !== 'all' && client.province?.toUpperCase() !== browserProvinceFilter) return;
         if (browserCityFilter !== 'all' && client.city !== browserCityFilter) return;
 
-        // Filtro Prezzo (Incassi)
         const itemPrice = item.price || 0;
         if (browserMinPrice && itemPrice < parseFloat(browserMinPrice)) return;
         if (browserMaxPrice && itemPrice > parseFloat(browserMaxPrice)) return;
 
-        // Filtro Data
         if (browserDateFrom || browserDateTo) {
           try {
             const itemDate = parseISO(item.plannedDeadline!);
@@ -327,7 +353,6 @@ export default function WorkPlansPage() {
           } catch (e) { }
         }
 
-        // Ricerca Testuale
         if (browserSearch && !client.name.toLowerCase().includes(browserSearch.toLowerCase()) && !item.name.toLowerCase().includes(browserSearch.toLowerCase())) return;
 
         items.push({
@@ -437,6 +462,99 @@ export default function WorkPlansPage() {
     toast({ title: "Intervento manuale aggiunto" });
   };
 
+  const handlePrintPlan = () => {
+    if (!viewingPlan) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const logoUrl = companySettings.logoUrl || "https://chemichal.net/wp-content/uploads/2026/03/logo_chemichal_standard_solo_logo-scaled.png";
+    const planDate = viewingPlan.startDate === viewingPlan.endDate 
+      ? format(parseISO(viewingPlan.startDate), 'dd/MM/yyyy')
+      : `${format(parseISO(viewingPlan.startDate), 'dd/MM/yyyy')} — ${format(parseISO(viewingPlan.endDate), 'dd/MM/yyyy')}`;
+
+    const itemsHtml = viewingPlanItems.map((item, index) => `
+      <tr style="border-bottom: 1px solid #eee;">
+        <td style="padding: 12px; font-weight: bold; text-align: center; width: 40px;">${index + 1}</td>
+        <td style="padding: 12px;">
+          <div style="font-weight: 900; text-transform: uppercase;">${item.clientName}</div>
+          <div style="font-size: 10px; color: #666; margin-top: 4px;">${item.address}, ${item.city}</div>
+        </td>
+        <td style="padding: 12px;">
+          <div style="font-size: 11px; font-weight: bold; color: #456BB8; text-transform: uppercase;">${item.serviceName}</div>
+          ${item.isManual ? '<div style="font-size: 9px; color: #888; font-style: italic;">Inserimento Manuale</div>' : `<div style="font-size: 10px; color: #888;">Scadenza Originale: ${item.deadline}</div>`}
+        </td>
+        <td style="padding: 12px; font-size: 10px; color: #555;">
+          ${item.assignmentNotes || item.notes || '—'}
+          ${item.suggestedPoint ? `<br/><strong style="color:#000">PUNTO:</strong> ${item.suggestedPoint}` : ''}
+        </td>
+      </tr>
+    `).join('');
+
+    const styles = `
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=PT+Sans:wght@400;700&display=swap');
+      body { font-family: 'PT Sans', sans-serif; padding: 0; margin: 0; color: #333; }
+      .container { padding: 20mm; }
+      .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #456BB8; padding-bottom: 20px; margin-bottom: 30px; }
+      .logo { max-width: 180px; }
+      .company-info { text-align: right; font-size: 9px; color: #777; line-height: 1.4; }
+      .plan-title { font-size: 24px; font-weight: 900; text-transform: uppercase; margin-bottom: 5px; color: #000; }
+      .plan-date { font-size: 14px; font-weight: bold; color: #456BB8; margin-bottom: 40px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+      th { background-color: #f8f9fa; color: #444; text-transform: uppercase; font-size: 10px; font-weight: 900; padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+      .footer { margin-top: 50px; border-top: 1px dashed #ccc; padding-top: 20px; display: flex; justify-content: space-between; font-size: 9px; color: #999; }
+      @media print {
+        .container { padding: 0; }
+        button { display: none; }
+      }
+    `;
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Piano di Lavoro - ${viewingPlan.title}</title>
+          <style>${styles}</style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <img src="${logoUrl}" class="logo" />
+              <div class="company-info">
+                <strong>${companySettings.name}</strong><br/>
+                ${companySettings.legalAddress}, ${companySettings.city} (${companySettings.province})<br/>
+                P.IVA: ${companySettings.vatNumber} - Numero Verde: ${companySettings.phone}<br/>
+                Email: ${companySettings.email}
+              </div>
+            </div>
+            
+            <div class="plan-title">${viewingPlan.title}</div>
+            <div class="plan-date">Data di Esecuzione: ${planDate}</div>
+            
+            <table>
+              <thead>
+                <tr>
+                  <th>Ord.</th>
+                  <th>Committente / Località</th>
+                  <th>Servizio Richiesto</th>
+                  <th>Note e Prescrizioni</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsHtml}
+              </tbody>
+            </table>
+            
+            <div class="footer">
+              <div>Generato da Vinsystem 2.0 AI il ${format(new Date(), 'dd/MM/yyyy HH:mm')}</div>
+              <div style="text-align: right;">Firmato: ___________________________</div>
+            </div>
+          </div>
+          <script>window.onload = () => { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   const currentDetailItem = useMemo(() => {
     return viewingPlanItems.find(it => it.uniqueId === detailItemId);
   }, [viewingPlanItems, detailItemId]);
@@ -459,6 +577,8 @@ export default function WorkPlansPage() {
     }
     return Array.from(new Set(filtered.map(c => c.city).filter(Boolean))).sort();
   }, [clients, browserRegionFilter, browserProvinceFilter]);
+
+  const isValidDate = (d: any) => d instanceof Date && !isNaN(d.getTime());
 
   if (!isMounted || !currentUserProfile) return null;
 
@@ -672,9 +792,10 @@ export default function WorkPlansPage() {
                   <div className="p-3 bg-white/20 text-white rounded-2xl shadow-inner"><Eye className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">{viewingPlan?.title}</DialogTitle><p className="text-[10px] font-bold uppercase opacity-70 tracking-widest">{viewingPlan?.startDate} — {viewingPlan?.endDate}</p></div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <Button onClick={()=>setIsManualModalOpen(true)} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-6"><Plus className="h-4 w-4" /> Intervento Rapido</Button>
-                  <div className="h-10 w-px bg-white/20" />
+                <div className="flex items-center gap-2">
+                  <Button onClick={handlePrintPlan} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-5"><Printer className="h-4 w-4" /> Stampa Piano</Button>
+                  <Button onClick={()=>setIsManualModalOpen(true)} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-5"><Plus className="h-4 w-4" /> Intervento Rapido</Button>
+                  <div className="h-10 w-px bg-white/20 mx-2" />
                   <div className="text-right">
                     <p className="text-3xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
                     <p className="text-[9px] font-black uppercase opacity-60 tracking-[0.2em]">Completati</p>
@@ -845,8 +966,4 @@ export default function WorkPlansPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
 }
