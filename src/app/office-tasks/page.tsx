@@ -12,7 +12,7 @@ import {
   ChevronRight, 
   Building2, 
   PlayCircle,
-  PauseCircle,
+  PauseCircle, 
   Search,
   Filter,
   X,
@@ -168,12 +168,12 @@ export default function OfficeTasksPage() {
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
   const myIdentityAliases = useMemo(() => {
-    if (!authUser || !allUsers.length) return [];
+    if (!authUser || !users.length) return [];
     const email = authUser.email?.toLowerCase();
     return users
       .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
       .map(u => u.id);
-  }, [authUser, allUsers]);
+  }, [authUser, users]);
 
   const globalTasks = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -775,7 +775,7 @@ export default function OfficeTasksPage() {
                 <p className="text-3xl font-black text-slate-800">{globalTasks.filter(t => t.isUrgent).length}</p>
               </div>
               <div className="p-4 bg-red-600 text-white rounded-2xl shadow-lg">
-                <Flame className="h-8 w-8 animate-pulse" />
+                <Flame className="h-2 w-2 mr-1" /> URGENTE
               </div>
             </div>
           </Card>
