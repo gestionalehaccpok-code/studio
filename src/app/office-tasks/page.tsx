@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -393,7 +394,7 @@ export default function OfficeTasksPage() {
     const job = jobs.find(j => j.id === contractId);
     if (!job) return;
 
-    const newCheck: OperationalChecklistItem = { id: `CHK-${Date.now()}`, label: label.trim(), completed: false };
+    const newCheck: OperationalChecklistItem = { id: `CHK-OFF-${Date.now()}`, label: label.trim(), completed: false };
 
     if (itemIdx === 'global') {
       const nextGlobal = [...(job.globalChecklist || []), newCheck];
@@ -1741,38 +1742,6 @@ export default function OfficeTasksPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0">
               <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Selezione Template Checklist */}
-        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3">
-                <ListTodo className="h-8 w-8 text-primary" /> Seleziona Template
-              </DialogTitle>
-              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
-            </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
-              {checklistTemplates.map(tpl => (
-                <Card 
-                  key={tpl.id} 
-                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
-                  onClick={() => handleImportChecklistTemplate(tpl)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
-                    </div>
-                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                  </div>
-                </Card>
-              ))}
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
