@@ -342,7 +342,7 @@ function ContrattiContent() {
     let totalTaxable = 0;
     let totalVat = 0;
     items.forEach(item => {
-      const billableCount = (item.trainees && item.trainees.length > 0) ? item.trainees.filter(t => !t.isFree).length : item.qty;
+      const billableCount = (item.trainees && item.trainees.length > 0) ? item.trainees.filter(t => !t.isFree).length : (item.qty || 1);
       const itemBase = item.price * billableCount;
       const itemAdjustedTaxable = itemBase * adjFactor;
       const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
@@ -982,7 +982,7 @@ function ContrattiContent() {
                 </Tabs>
               ) : (<div className="flex-1 flex items-center justify-center bg-white"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>)}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end shrink-0"><Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end"><Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
