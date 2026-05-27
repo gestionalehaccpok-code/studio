@@ -62,7 +62,8 @@ import {
   Receipt,
   Wallet,
   Zap,
-  Sparkles
+  Sparkles,
+  PenTool
 } from "lucide-react";
 import { 
   AlertDialog, 
@@ -569,27 +570,6 @@ export default function WorkPlansPage() {
     return viewingPlanItems.find(it => it.uniqueId === detailItemId);
   }, [viewingPlanItems, detailItemId]);
 
-  const browserAvailableProvinces = useMemo(() => {
-    let filtered = clients;
-    if (browserRegionFilter !== 'all') {
-      filtered = filtered.filter(c => (PROVINCE_TO_REGION[c.province?.toUpperCase() || ""] || "") === browserRegionFilter);
-    }
-    return Array.from(new Set(filtered.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
-  }, [clients, browserRegionFilter]);
-
-  const browserAvailableCities = useMemo(() => {
-    let filtered = clients;
-    if (browserRegionFilter !== 'all') {
-      filtered = filtered.filter(c => (PROVINCE_TO_REGION[c.province?.toUpperCase() || ""] || "") === browserRegionFilter);
-    }
-    if (browserProvinceFilter !== 'all') {
-      filtered = filtered.filter(c => c.province?.toUpperCase() === browserProvinceFilter);
-    }
-    return Array.from(new Set(filtered.map(c => c.city).filter(Boolean))).sort();
-  }, [clients, browserRegionFilter, browserProvinceFilter]);
-
-  const isValidDate = (d: any) => d instanceof Date && !isNaN(d.getTime());
-
   if (!isMounted || !currentUserProfile) return null;
 
   return (
@@ -636,66 +616,68 @@ export default function WorkPlansPage() {
           </TabsList>
           <Card className="shadow-sm border-none bg-white overflow-hidden">
             <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-bold uppercase text-[10px] pl-6 w-[120px]">Avanzamento</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Titolo del Piano</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Periodo Operativo</TableHead>
-                    {(isAdminOrOffice || isCapoArea) && (<TableHead className="font-bold uppercase text-[10px]">Creato Da</TableHead>)}
-                    <TableHead className="font-bold uppercase text-[10px] text-center">Lavorazioni</TableHead>
-                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {accessiblePlans.map(plan => {
-                    const progress = plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0;
-                    const creator = users.find(u => u.id === plan.createdBy);
-                    return (
-                      <TableRow key={plan.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                        <TableCell className="pl-6"><div className="flex flex-col gap-1.5 w-20"><span className="text-[10px] font-black text-primary">{progress}%</span><Progress value={progress} className="h-1.5" /></div></TableCell>
-                        <TableCell><span className="font-black text-sm text-slate-800 uppercase tracking-tight">{plan.title}</span></TableCell>
-                        <TableCell><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><Calendar className="h-3.5 w-3.5" />{plan.startDate} — {plan.endDate}</div></TableCell>
-                        {(isAdminOrOffice || isCapoArea) && (<TableCell><div className="flex items-center gap-2"><Badge variant="outline" className="bg-slate-50 text-[10px] font-black uppercase border-none px-0"><User className="h-3 w-3 mr-1.5 opacity-30" />{creator?.name || 'Sistema'}</Badge></div></TableCell>)}
-                        <TableCell className="text-center"><span className="font-black text-xs text-slate-700">{plan.completedItemIds?.length || 0} / {plan.itemIds?.length || 0}</span></TableCell>
-                        <TableCell className="text-right pr-6">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewPlanId(plan.id)} title="Esegui/Visualizza"><Eye className="h-4 w-4" /></Button>
-                            {plan.status !== 'archived' ? (
-                              <><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => setActivePlanId(plan.id)} title="Componi"><Settings2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleArchivePlan(plan.id, true)} title="Archivia"><Archive className="h-4 w-4" /></Button></>
-                            ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchivePlan(plan.id, false)} title="Ripristina"><RotateCcw className="h-4 w-4" /></Button>)}
-                            <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-2xl font-black">Elimina Piano</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente il piano "{plan.title}"? Questa azione non può essere annullata.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteWorkPlan(plan.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black">Elimina</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 h-12">
+                      <TableHead className="font-bold uppercase text-[10px] pl-6 w-[120px]">Avanzamento</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Titolo del Piano</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Periodo Operativo</TableHead>
+                      {(isAdminOrOffice || isCapoArea) && (<TableHead className="font-bold uppercase text-[10px]">Creato Da</TableHead>)}
+                      <TableHead className="font-bold uppercase text-[10px] text-center">Lavorazioni</TableHead>
+                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {accessiblePlans.map(plan => {
+                      const progress = plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0;
+                      const creator = users.find(u => u.id === plan.createdBy);
+                      return (
+                        <TableRow key={plan.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                          <TableCell className="pl-6"><div className="flex flex-col gap-1.5 w-20"><span className="text-[10px] font-black text-primary">{progress}%</span><Progress value={progress} className="h-1.5" /></div></TableCell>
+                          <TableCell><span className="font-black text-sm text-slate-800 uppercase tracking-tight">{plan.title}</span></TableCell>
+                          <TableCell><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><Calendar className="h-3.5 w-3.5" />{plan.startDate} — {plan.endDate}</div></TableCell>
+                          {(isAdminOrOffice || isCapoArea) && (<TableCell><div className="flex items-center gap-2"><Badge variant="outline" className="bg-slate-50 text-[10px] font-black uppercase border-none px-0"><User className="h-3 w-3 mr-1.5 opacity-30" />{creator?.name || 'Sistema'}</Badge></div></TableCell>)}
+                          <TableCell className="text-center"><span className="font-black text-xs text-slate-700">{plan.completedItemIds?.length || 0} / {plan.itemIds?.length || 0}</span></TableCell>
+                          <TableCell className="text-right pr-6">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewPlanId(plan.id)} title="Esegui/Visualizza"><Eye className="h-4 w-4" /></Button>
+                              {plan.status !== 'archived' ? (
+                                <><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => setActivePlanId(plan.id)} title="Componi"><Settings2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleArchivePlan(plan.id, true)} title="Archivia"><Archive className="h-4 w-4" /></Button></>
+                              ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchivePlan(plan.id, false)} title="Ripristina"><RotateCcw className="h-4 w-4" /></Button>)}
+                              <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-2xl font-black">Elimina Piano</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente il piano "{plan.title}"? Questa azione non può essere annullata.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteWorkPlan(plan.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black">Elimina</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
 
         {/* Modal Creazione Piano */}
         <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-10 border-b bg-slate-50/50"><div className="flex items-center gap-5"><div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl"><Plus className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black tracking-tight">Nuovo Piano</DialogTitle></div></div></DialogHeader>
-            <div className="p-10 space-y-8 bg-white">
+          <DialogContent className="sm:max-w-[500px] max-h-[92vh] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden flex flex-col">
+            <DialogHeader className="p-10 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-5"><div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl"><Plus className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black tracking-tight">Nuovo Piano</DialogTitle></div></div></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 space-y-8 bg-white">
               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2">Titolo del Programma</Label><Input placeholder="es. Sopralluoghi Settimana 42" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" value={newPlan.title} onChange={e => setNewPlan({...newPlan, title: e.target.value})} /></div>
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2">Inizio</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.startDate} onChange={e=>setNewPlan({...newPlan, startDate: e.target.value})} /></div>
                 <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2">Fine</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.endDate} onChange={e=>setNewPlan({...newPlan, endDate: e.target.value})} /></div>
               </div>
             </div>
-            <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button><Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-2xl gap-2">Crea Piano</Button></DialogFooter>
+            <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button><Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-2xl gap-2">Crea Piano</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Modal Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
-          <DialogContent className="sm:max-w-[1200px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
+          <DialogContent className="sm:max-w-[1200px] h-[95vh] max-h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Settings2 className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black">Componi Piano: {activePlan?.title}</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Seleziona le scadenze dal database centrale</p></div>
@@ -704,9 +686,9 @@ export default function WorkPlansPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 flex flex-col bg-slate-50/30 overflow-hidden">
-              <div className="p-6 bg-white border-b space-y-6 shadow-sm">
+              <div className="p-6 bg-white border-b space-y-6 shadow-sm shrink-0">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="relative col-span-2">
+                  <div className="relative col-span-1 md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Cerca azienda o servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={browserSearch} onChange={e=>setBrowserSearch(e.target.value)} />
                   </div>
@@ -714,7 +696,7 @@ export default function WorkPlansPage() {
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Al</Label><Input type="date" className="h-9 rounded-lg border-none bg-slate-50 shadow-inner" value={browserDateTo} onChange={e=>setBrowserDateTo(e.target.value)} /></div>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Regione</Label>
                     <Select value={browserRegionFilter} onValueChange={v=>{setBrowserRegionFilter(v); setBrowserProvinceFilter('all'); setBrowserCityFilter('all');}}>
                       <SelectTrigger className="h-9 text-[10px]"><SelectValue /></SelectTrigger>
@@ -724,13 +706,13 @@ export default function WorkPlansPage() {
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Provincia</Label>
                     <Select value={browserProvinceFilter} onValueChange={v=>{setBrowserProvinceFilter(v); setBrowserCityFilter('all');}} disabled={browserRegionFilter==='all'}>
                       <SelectTrigger className="h-9 text-[10px]"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="all">Tutte</SelectItem>{browserAvailableProvinces.map(p=><SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                      <SelectContent><SelectItem value="all">Tutte</SelectItem>{Array.from(new Set(clients.map(c=>c.province?.toUpperCase()))).filter(Boolean).sort().map(p=><SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Città</Label>
                     <Select value={browserCityFilter} onValueChange={setBrowserCityFilter} disabled={browserProvinceFilter==='all'}>
                       <SelectTrigger className="h-9 text-[10px]"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="all">Tutte</SelectItem>{browserAvailableCities.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                      <SelectContent><SelectItem value="all">Tutte</SelectItem>{Array.from(new Set(clients.map(c=>c.city))).filter(Boolean).sort().map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Tipo Servizio / Area</Label>
@@ -767,8 +749,8 @@ export default function WorkPlansPage() {
                       <div className="min-w-0 pr-4">
                         <div className="flex items-center gap-2 mb-1">
                           <p className="font-black text-xs uppercase text-slate-800 truncate">{m.clientName}</p>
-                          {m.financials.overdue > 0 && <Badge className="bg-red-500 text-[7px] h-3.5 px-1 font-black">INSOLUTO</Badge>}
-                          {m.financials.residual > 0 && m.financials.overdue === 0 && <Badge className="bg-blue-500 text-[7px] h-3.5 px-1 font-black">RESIDUO</Badge>}
+                          {m.financials?.overdue > 0 && <Badge className="bg-red-500 text-[7px] h-3.5 px-1 font-black">INSOLUTO</Badge>}
+                          {m.financials?.residual > 0 && m.financials?.overdue === 0 && <Badge className="bg-blue-500 text-[7px] h-3.5 px-1 font-black">RESIDUO</Badge>}
                         </div>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase truncate">{m.serviceName}</p>
                         <div className="flex flex-wrap items-center gap-2 mt-4">
@@ -777,7 +759,7 @@ export default function WorkPlansPage() {
                           <span className="text-[9px] font-black text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full">€{m.price}</span>
                         </div>
                       </div>
-                      <div className="h-10 w-10 rounded-2xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm"><Plus className="h-5 w-5" /></div>
+                      <div className="h-10 w-10 rounded-2xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm shrink-0"><Plus className="h-5 w-5" /></div>
                     </Card>
                   ))}
                   {availableMovements.length === 0 && (
@@ -795,86 +777,90 @@ export default function WorkPlansPage() {
 
         {/* Modal Esecuzione Piano (Visualizza Tabella) */}
         <Dialog open={!!viewPlanId} onOpenChange={(open) => !open && setViewPlanId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] max-h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-primary text-white shrink-0 shadow-lg">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-white/20 text-white rounded-2xl shadow-inner"><Eye className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">{viewingPlan?.title}</DialogTitle><p className="text-[10px] font-bold uppercase opacity-70 tracking-widest">{viewingPlan?.startDate} — {viewingPlan?.endDate}</p></div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button onClick={handlePrintPlan} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-5"><Printer className="h-4 w-4" /> Stampa Piano</Button>
-                  <Button onClick={()=>setIsManualModalOpen(true)} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-11 px-5"><Plus className="h-4 w-4" /> Intervento Rapido</Button>
-                  <div className="h-10 w-px bg-white/20 mx-2" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={handlePrintPlan} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-10 px-4 text-xs"><Printer className="h-4 w-4" /> Stampa</Button>
+                  <Button onClick={()=>setIsManualModalOpen(true)} className="bg-white/20 hover:bg-white/30 text-white border border-white/20 font-black rounded-xl gap-2 h-10 px-4 text-xs"><Plus className="h-4 w-4" /> Intervento</Button>
+                  <div className="h-10 w-px bg-white/20 mx-2 hidden md:block" />
                   <div className="text-right">
-                    <p className="text-3xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
-                    <p className="text-[9px] font-black uppercase opacity-60 tracking-[0.2em]">Completati</p>
+                    <p className="text-2xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
+                    <p className="text-[8px] font-black uppercase opacity-60 tracking-[0.2em]">Completati</p>
                   </div>
                 </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               <ScrollArea className="h-full">
-                <div className="p-10">
-                  <Table className="bg-white border-none rounded-[2rem] overflow-hidden shadow-xl">
-                    <TableHeader>
-                      <TableRow className="bg-slate-100/50 border-none h-14">
-                        <TableHead className="w-12"></TableHead>
-                        <TableHead className="w-12"></TableHead>
-                        <TableHead className="font-black uppercase text-[10px] pl-4 text-slate-500">Cliente / Località</TableHead>
-                        <TableHead className="font-black uppercase text-[10px] text-slate-500">Prestazione</TableHead>
-                        <TableHead className="font-black uppercase text-[10px] text-center text-slate-500">Data Scadenza</TableHead>
-                        <TableHead className="font-black uppercase text-[10px] text-right text-slate-500">Costo</TableHead>
-                        <TableHead className="text-right pr-10 uppercase text-[10px] text-slate-500">Azioni</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {viewingPlanItems.map((item, idx) => (
-                        <TableRow key={item.uniqueId} className={cn("h-16 transition-all hover:bg-slate-50/50 group border-b border-slate-50", item.isCompletedInPlan && "opacity-50 grayscale bg-slate-50")}>
-                          <TableCell className="pl-6">
-                            <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => { if (!viewingPlan) return; const current = viewingPlan.completedItemIds || []; const next = current.includes(item.uniqueId) ? current.filter(id => id !== item.uniqueId) : [...current, item.uniqueId]; updateWorkPlan(viewingPlan.id, { completedItemIds: next }); }} />
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'up')} disabled={idx===0}><ChevronUp className="h-4 w-4" /></Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'down')} disabled={idx===viewingPlan!.itemIds.length-1}><ChevronDown className="h-4 w-4" /></Button>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="font-black text-[13px] text-slate-800 uppercase leading-tight">{item.clientName}</span>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter flex items-center gap-1.5 mt-1"><MapPin className="h-3 w-3" />{item.city} ({item.province})</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={cn("bg-white text-[9px] font-black uppercase px-2 h-5 border-slate-200", item.isManual && "text-blue-600 border-blue-100 bg-blue-50")}>
-                              {item.serviceName}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <span className="font-black text-xs text-slate-600">{item.deadline}</span>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <span className="font-black text-sm text-primary">€{item.price.toLocaleString('it-IT')}</span>
-                          </TableCell>
-                          <TableCell className="text-right pr-10">
-                            <div className="flex justify-end gap-1.5">
-                              <Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>setDetailItemId(item.uniqueId)} title="Dettagli Scadenza"><Info className="h-5 w-5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>{ if (!viewingPlan) return; updateWorkPlan(viewingPlan.id, { itemIds: viewingPlan.itemIds.filter(id=>id!==item.uniqueId), completedItemIds: viewingPlan.completedItemIds?.filter(id=>id!==item.uniqueId) }); }} title="Rimuovi dal piano"><Trash2 className="h-5 w-5" /></Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                <div className="p-4 md:p-10">
+                  <div className="bg-white border-none rounded-[2rem] overflow-hidden shadow-xl">
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="bg-slate-100/50 border-none h-14">
+                            <TableHead className="w-12"></TableHead>
+                            <TableHead className="w-12"></TableHead>
+                            <TableHead className="font-black uppercase text-[10px] pl-4 text-slate-500">Cliente / Località</TableHead>
+                            <TableHead className="font-black uppercase text-[10px] text-slate-500">Prestazione</TableHead>
+                            <TableHead className="font-black uppercase text-[10px] text-center text-slate-500">Data Scadenza</TableHead>
+                            <TableHead className="font-black uppercase text-[10px] text-right text-slate-500">Costo</TableHead>
+                            <TableHead className="text-right pr-10 uppercase text-[10px] text-slate-500">Azioni</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {viewingPlanItems.map((item, idx) => (
+                            <TableRow key={item.uniqueId} className={cn("h-16 transition-all hover:bg-slate-50/50 group border-b border-slate-50", item.isCompletedInPlan && "opacity-50 grayscale bg-slate-50")}>
+                              <TableCell className="pl-6">
+                                <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => { if (!viewingPlan) return; const current = viewingPlan.completedItemIds || []; const next = current.includes(item.uniqueId) ? current.filter(id => id !== item.uniqueId) : [...current, item.uniqueId]; updateWorkPlan(viewingPlan.id, { completedItemIds: next }); }} />
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'up')} disabled={idx===0}><ChevronUp className="h-4 w-4" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'down')} disabled={idx===viewingPlan!.itemIds.length-1}><ChevronDown className="h-4 w-4" /></Button>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span className="font-black text-[13px] text-slate-800 uppercase leading-tight">{item.clientName}</span>
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter flex items-center gap-1.5 mt-1"><MapPin className="h-3 w-3" />{item.city} ({item.province})</span>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className={cn("bg-white text-[9px] font-black uppercase px-2 h-5 border-slate-200", item.isManual && "text-blue-600 border-blue-100 bg-blue-50")}>
+                                  {item.serviceName}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <span className="font-black text-xs text-slate-600">{item.deadline}</span>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <span className="font-black text-sm text-primary">€{item.price.toLocaleString('it-IT')}</span>
+                              </TableCell>
+                              <TableCell className="text-right pr-10">
+                                <div className="flex justify-end gap-1.5">
+                                  <Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>setDetailItemId(item.uniqueId)} title="Dettagli Scadenza"><Info className="h-5 w-5" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>{ if (!viewingPlan) return; updateWorkPlan(viewingPlan.id, { itemIds: viewingPlan.itemIds.filter(id=>id!==item.uniqueId), completedItemIds: viewingPlan.completedItemIds?.filter(id=>id!==item.uniqueId) }); }} title="Rimuovi dal piano"><Trash2 className="h-5 w-5" /></Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
                 </div>
               </ScrollArea>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-between">
-              <Button variant="outline" onClick={()=>setViewPlanId(null)} className="font-black px-10 h-12 rounded-xl">Chiudi Vista</Button>
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] font-black uppercase text-slate-400 mr-2">Evasione del Piano:</span>
-                <Badge className="bg-emerald-600 text-white font-black text-xs px-6 h-10 rounded-xl shadow-lg shadow-emerald-200">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex flex-col md:flex-row items-center justify-between gap-4">
+              <Button variant="outline" onClick={()=>setViewPlanId(null)} className="font-black px-10 h-12 rounded-xl w-full md:w-auto">Chiudi Vista</Button>
+              <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                <span className="text-[10px] font-black uppercase text-slate-400 mr-2">Evasione:</span>
+                <Badge className="bg-emerald-600 text-white font-black text-xs px-6 h-10 rounded-xl shadow-lg">
                   {viewingPlan?.completedItemIds?.length} / {viewingPlan?.itemIds?.length} COMPLETATI
                 </Badge>
               </div>
@@ -884,14 +870,14 @@ export default function WorkPlansPage() {
 
         {/* Modal Inserimento Manuale */}
         <Dialog open={isManualModalOpen} onOpenChange={setIsManualModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-blue-50/50">
+          <DialogContent className="sm:max-w-[500px] max-h-[92vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-blue-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Plus className="h-8 w-8" /></div>
                 <DialogTitle className="text-2xl font-black uppercase">Intervento Manuale</DialogTitle>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-6 bg-white">
+            <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-white">
               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Ragione Sociale <span className="text-destructive">*</span></Label><Input value={manualItemForm.clientName} onChange={e=>setManualItemForm({...manualItemForm, clientName: e.target.value})} placeholder="Nome Azienda / Cliente..." className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" /></div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Città</Label><Input value={manualItemForm.city} onChange={e=>setManualItemForm({...manualItemForm, city: e.target.value})} className="h-11 rounded-xl bg-slate-50 border-none font-bold" /></div>
@@ -906,10 +892,10 @@ export default function WorkPlansPage() {
 
         {/* Modal Dettaglio Item del Piano */}
         <Dialog open={!!detailItemId} onOpenChange={(v)=>!v && setDetailItemId(null)}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[650px] max-h-[92vh] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Info className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Dettaglio Scadenza</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Informazioni operative per il tecnico</p></div></div></DialogHeader>
-            <ScrollArea className="max-h-[80vh]">
-              <div className="p-10 space-y-10 bg-white">
+            <div className="flex-1 overflow-y-auto bg-white">
+              <div className="p-10 space-y-10">
                 <div className="space-y-4">
                   <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 shadow-inner space-y-6">
                     <div className="flex items-start gap-5">
@@ -969,8 +955,8 @@ export default function WorkPlansPage() {
                   </div>
                 )}
               </div>
-            </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={()=>setDetailItemId(null)} className="font-black rounded-2xl px-12 h-12 uppercase text-[10px] tracking-widest border-slate-300">Chiudi Dettaglio</Button></DialogFooter>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end"><Button variant="outline" className="font-black rounded-2xl px-12 h-12 uppercase text-[10px] tracking-widest border-slate-300" onClick={()=>setDetailItemId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

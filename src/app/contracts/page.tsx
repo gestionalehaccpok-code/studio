@@ -130,6 +130,31 @@ function addWorkingDays(date: Date, days: number): Date {
   return result;
 }
 
+const calculateTotalLordoForContract = (contract: Contract) => {
+  const items = contract.items || [];
+  const adjType = contract.adjustmentType || 'none';
+  const adjPerc = contract.adjustmentPercentage || 0;
+  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+  let totalTaxable = 0;
+  let totalVat = 0;
+
+  items.forEach(item => {
+    const billableCount = (item.trainees && item.trainees.length > 0) 
+      ? item.trainees.filter(t => !t.isFree).length 
+      : (item.qty || 1);
+    
+    const itemBase = item.price * billableCount;
+    const itemAdjustedTaxable = itemBase * adjFactor;
+    const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+    totalTaxable += itemAdjustedTaxable;
+    totalVat += itemVat;
+  });
+
+  return totalTaxable + totalVat;
+};
+
 function ContrattiContent() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
@@ -186,8 +211,6 @@ function ContrattiContent() {
 
   // Checklist labels and states
   const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
-  const [editingCheckId, setEditingCheckId] = useState<string | null>(null);
-  const [editingCheckLabel, setEditingCheckLabel] = useState("");
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
@@ -308,10 +331,6 @@ function ContrattiContent() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
-  const isSuperadmin = useMemo(() => {
-    return currentUserProfile?.role === 'superadmin';
-  }, [currentUserProfile]);
-
   const getPaymentBadge = (status?: string) => {
     switch (status) {
       case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
@@ -320,16 +339,6 @@ function ContrattiContent() {
       case 'da_incassare': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
       case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
       default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': return <Badge className="bg-green-600 uppercase text-[8px] font-black px-2 h-4">Eseguito</Badge>;
-      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[8px] font-black px-2 h-4">In Corso</Badge>;
-      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[8px] font-black px-2 h-4">Sospeso</Badge>;
-      case 'not_renewed': return <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 uppercase text-[8px] font-black px-2 h-4">Non Rinnovato</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-sidebar-border bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
     }
   };
 
@@ -362,24 +371,6 @@ function ContrattiContent() {
       setDetailTechnicalDeadline(selectedViewContract.technicalDeadline || "");
     }
   }, [selectedViewContract]);
-
-  const calculateTotalLordoForContract = (contract: Contract) => {
-    const items = contract.items || [];
-    const adjType = contract.adjustmentType || 'none';
-    const adjPerc = contract.adjustmentPercentage || 0;
-    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
-
-    let totalVat = 0;
-    items.forEach(item => {
-      const billableCount = (item.trainees && item.trainees.length > 0) 
-        ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
-      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
-      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
-    });
-
-    return (contract.value || 0) + totalVat;
-  };
 
   const paymentStats = useMemo(() => {
     if (!selectedPaymentContract) return { total: 0, paid: 0, residual: 0 };
@@ -792,24 +783,6 @@ function ContrattiContent() {
     }
   };
 
-  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const list = [...(job.globalChecklist || [])];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { globalChecklist: list });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      const list = nextItems[itemIdx].operationalChecklist || [];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { items: nextItems });
-    }
-  };
-
   const toggleAssignment = (contractId: string, userId: string) => {
     const job = allJobs.find(j => j.id === contractId);
     if (!job) return;
@@ -1187,7 +1160,7 @@ function ContrattiContent() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1205,7 +1178,7 @@ function ContrattiContent() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1466,20 +1439,28 @@ function ContrattiContent() {
     }
   };
 
-  const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
-  const stopDrawing = () => { setIsDrawing(false); };
-  const draw = (e: any) => {
-    if (!isDrawing || !canvasRef.current) return;
+  const startDrawing = (e: any) => { 
+    setIsDrawing(true); 
     const canvas = canvasRef.current;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
-    ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+  };
+  const stopDrawing = () => { setIsDrawing(false); };
+  const draw = (e: any) => {
+    if (!isDrawing || !canvasRef.current) return;
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineTo(clientX - rect.left, clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX - rect.left, clientY - rect.top); setHasSignature(true);
   };
 
   const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
@@ -1589,9 +1570,6 @@ function ContrattiContent() {
                         const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
 
                         const lordo = calculateTotalLordoForContract(job);
-                        const collected = (job.initialPayment || 0) + 
-                                          (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
 
                         return (
                           <TableRow 
@@ -1958,7 +1936,7 @@ function ContrattiContent() {
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", (newContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
-                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', trainingType: 'nuova', operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : [] }]});
+                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', trainingType: 'nuova' }]});
                           }}><div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>{(newContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}</div></Card>
                         ))}
                       </div>
@@ -1982,8 +1960,8 @@ function ContrattiContent() {
                             <div className="flex-1 min-w-0">
                               <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
                               <div className="flex flex-wrap gap-2 items-center mb-2">
-                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{serviceInfo?.category || 'Altro'}</Badge>
-                                {serviceInfo?.subcategory && <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {serviceInfo.subcategory}</span>}
+                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate}%</Badge>
+                                <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {serviceInfo?.category || 'Altro'}</span>
                               </div>
                               <RadioGroup 
                                 value={item.trainingType || 'nuova'} 
@@ -2196,9 +2174,9 @@ function ContrattiContent() {
                         </div>
                         <div className="space-y-6">
                           <RadioGroup value={newContractData.adjustmentType} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto %</Label></div>
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior. %</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto %</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior. %</Label></div>
                           </RadioGroup>
                           
                           {newContractData.adjustmentType !== 'none' && (
@@ -2216,7 +2194,12 @@ function ContrattiContent() {
                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label>
                                 <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}>
                                   <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
-                                  <SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem></SelectContent>
+                                  <SelectContent>
+                                    <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                                    <SelectItem value="assegno">Assegno</SelectItem>
+                                    <SelectItem value="contanti">Contanti</SelectItem>
+                                    <SelectItem value="carta">Carta di Credito</SelectItem>
+                                  </SelectContent>
                                 </Select>
                               </div>
                             </div>
@@ -2279,7 +2262,7 @@ function ContrattiContent() {
 
                       {signatureMethod === 'grafica' ? (
                         <div className="space-y-4 flex flex-col items-center">
-                          <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner">
+                          <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative">
                             <canvas 
                               ref={canvasRef} 
                               width={500} 
@@ -2291,8 +2274,14 @@ function ContrattiContent() {
                               onTouchStart={startDrawing}
                               onTouchMove={draw}
                               onTouchEnd={stopDrawing}
-                              className="w-full cursor-crosshair touch-none" 
+                              className="w-full cursor-crosshair touch-none h-full" 
                             />
+                            {!hasSignature && (
+                              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2">
+                                <PenTool className="h-10 w-10" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span>
+                              </div>
+                            )}
                           </div>
                           <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Area Firma</Button>
                         </div>
@@ -3148,7 +3137,7 @@ function ContrattiContent() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Corsisti - FIX: Aggiunta logica onCheckedChange e clonazione ID */}
+        {/* Modal Selezione Corsisti */}
         <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
           <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">

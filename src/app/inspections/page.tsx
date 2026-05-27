@@ -415,17 +415,27 @@ function InspectionsContent() {
     setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] });
   };
 
-  const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
-  const stopDrawing = () => { setIsDrawing(false); };
-  const draw = (e: any) => {
-    if (!isDrawing || !canvasRef.current) return;
+  const startDrawing = (e: any) => { 
+    setIsDrawing(true); 
     const canvas = canvasRef.current;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+  };
+  const stopDrawing = () => { setIsDrawing(false); };
+  const draw = (e: any) => {
+    if (!isDrawing || !canvasRef.current) return;
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
     ctx.lineTo(clientX - rect.left, clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX - rect.left, clientY - rect.top); setHasSignature(true);
   };
 
@@ -737,7 +747,7 @@ function InspectionsContent() {
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
-                                  <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
+                                  <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.acqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
                                 </div>
                               </div>
                             </div>
@@ -1040,7 +1050,7 @@ function InspectionsContent() {
 
                   <div className="space-y-4 mb-12" style={{pageBreakInside: 'avoid'}}>
                     <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
-                    <div className="text-xs font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-8 bg-slate-50 rounded-2xl border border-slate-100 italic shadow-inner">
+                    <div className="text-xs font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-8 bg-slate-50 rounded-2xl border border-slate-100 italic">
                       {viewingReport?.content || "Nessuna nota tecnica inserita nel verbale."}
                     </div>
                   </div>
@@ -1073,7 +1083,7 @@ function InspectionsContent() {
 export default function InspectionsPage() {
   return (
     <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
-      <InspectionsContent />
+      <ContrattiContent />
     </Suspense>
   );
 }
