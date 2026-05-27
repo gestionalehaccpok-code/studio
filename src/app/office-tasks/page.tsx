@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -965,7 +964,8 @@ export default function OfficeTasksPage() {
                         "h-3 w-3 rounded-full shadow-sm",
                         column.status === 'pending' ? "bg-slate-400" :
                         column.status === 'in_progress' ? "bg-blue-600" :
-                        column.status === 'completed' ? "bg-green-600" : "bg-orange-600"
+                        column.status === 'completed' ? "bg-green-600" :
+                        column.status === 'suspended' ? "bg-orange-600" : "bg-slate-400"
                       )} />
                       <h3 
                         className="font-black uppercase text-sm tracking-widest text-slate-800 cursor-pointer"
@@ -1223,7 +1223,7 @@ export default function OfficeTasksPage() {
                                 else { const next = JSON.parse(JSON.stringify(selectedViewContract!.items)); next[idx].status = v; updateJob(selectedViewContract!.id, { items: next }); }
                               }}>
                                 <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
-                                <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></Select>
+                                <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent></Select>
                             </div>
                             <div className="p-8 space-y-4">
                               <div className="flex gap-2 max-w-xl mb-4">
@@ -1498,7 +1498,11 @@ export default function OfficeTasksPage() {
                                     <SelectItem value="contanti">Contanti</SelectItem>
                                     <SelectItem value="assegno">Assegno</SelectItem>
                                     <SelectItem value="bonifico">Bonifico</SelectItem>
-                                    <SelectItem value="carta">Carta di Credito</SelectItem>
+                                    <SelectItem value="woocommerce">Woocommerce</SelectItem>
+                                    <SelectItem value="stripe">Stripe</SelectItem>
+                                    <SelectItem value="ts_pay">TS Pay</SelectItem>
+                                    <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
+                                    <SelectItem value="incassato_consulente">Incassato Consulente</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>
@@ -1733,4 +1737,16 @@ export default function OfficeTasksPage() {
 
 function isValidDate(d: any) {
   return d instanceof Date && !isNaN(d.getTime());
+}
+
+function handleConfirmSuspension() {
+  if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
+  const job = jobs.find(j => j.id === targetContractId);
+  if (!job || !job.items) return;
+  const nextItems = JSON.parse(JSON.stringify(job.items));
+  nextItems[targetItemIdx] = { ...nextItems[targetItemIdx], status: 'suspended', suspensionInfo: { reason: suspensionData.trim(), date: format(new Date(), 'dd-MM-yyyy HH:mm'), authorId: currentUserProfile.id } };
+  updateJob(targetContractId, { items: nextItems });
+  const client = clients.find(c => c.id === job.clientId);
+  addNotification({ title: "Sospensione Lavorazione", message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, type: 'suspension', metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, reason: suspensionData.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, consultantId: job.createdBy } });
+  setIsSuspensionModalOpen(false); setTargetContractId(null); setTargetItemIdx(null); setSuspensionReason(""); toast({ title: "Sospensione Segnalata" });
 }
