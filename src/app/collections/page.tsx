@@ -352,7 +352,7 @@ export default function CollectionsPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
     
     const currentGrandTotal = calculateTotalLordoForJob(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -602,11 +602,7 @@ export default function CollectionsPage() {
                 <div className="flex items-center gap-2">
                   <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
                   <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                  <div className="flex items-center gap-1 mx-2">
-                    <span className="text-xs font-black text-primary">{currentPage}</span>
-                    <span className="text-xs font-bold text-slate-400">/</span>
-                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
-                  </div>
+                  <div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div>
                   <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
                   <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
                 </div>
@@ -669,10 +665,14 @@ export default function CollectionsPage() {
                           <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
                             <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
-                              <SelectItem value="assegno">Assegno</SelectItem>
                               <SelectItem value="contanti">Contanti</SelectItem>
-                              <SelectItem value="carta">Carta di Credito</SelectItem>
+                              <SelectItem value="assegno">Assegno</SelectItem>
+                              <SelectItem value="bonifico">Bonifico</SelectItem>
+                              <SelectItem value="woocommerce">Woocommerce</SelectItem>
+                              <SelectItem value="stripe">Stripe</SelectItem>
+                              <SelectItem value="ts_pay">TS Pay</SelectItem>
+                              <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
+                              <SelectItem value="incassato_consulente">Incassato Consulente</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
