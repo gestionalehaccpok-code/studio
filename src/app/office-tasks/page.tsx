@@ -420,8 +420,8 @@ export default function OfficeTasksPage() {
     }
 
     setIsTemplateModalOpen(false);
-    setTargetTemplateContractId(null);
     setTargetTemplateItemIdx(null);
+    setTargetTemplateContractId(null);
     toast({ title: "Checklist Importata" });
   };
 
@@ -626,7 +626,7 @@ export default function OfficeTasksPage() {
     
     const totalPaid = (selectedViewContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedViewContract.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
+                      (selectedViewContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => i.amount + iAcc, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedViewContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -816,7 +816,7 @@ export default function OfficeTasksPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-3xl font-black tracking-tighter text-slate-800">Workflow Lavorazioni</h1>
+            <h1 className="text-3xl font-black tracking-tighter text-sidebar-foreground">Workflow Lavorazioni</h1>
             <p className="text-muted-foreground font-medium text-sm flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-primary" />
               Gestione visiva delle commesse assegnate all'ufficio.
@@ -1223,8 +1223,7 @@ export default function OfficeTasksPage() {
                                 else { const next = JSON.parse(JSON.stringify(selectedViewContract!.items)); next[idx].status = v; updateJob(selectedViewContract!.id, { items: next }); }
                               }}>
                                 <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
-                                <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent>
-                              </Select>
+                                <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></Select>
                             </div>
                             <div className="p-8 space-y-4">
                               <div className="flex gap-2 max-w-xl mb-4">
@@ -1372,6 +1371,35 @@ export default function OfficeTasksPage() {
                                 ))}
                               </div>
                             )}
+
+                            {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
+                              <div className="space-y-3 mt-6 pt-6 border-t border-dashed">
+                                <p className="text-[9px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2">
+                                  <ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni
+                                </p>
+                                {selectedViewContract.resolutions.map((res: ResolutionEntry) => (
+                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
+                                    <div className="flex justify-between items-center">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                        <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
+                                      </div>
+                                      <Badge variant="outline" className="text-[7px] font-black uppercase border-green-200 text-green-600 bg-white shadow-sm">Sblocco</Badge>
+                                    </div>
+                                    <p className="text-xs font-medium text-slate-700 italic leading-relaxed">"{res.message}"</p>
+                                    {res.files && res.files.length > 0 && (
+                                      <div className="flex flex-wrap gap-2 pt-1">
+                                        {res.files.map((file, fIdx) => (
+                                          <Button key={fIdx} variant="ghost" size="sm" className="h-7 px-2 text-[8px] font-bold bg-white border border-green-100 rounded-lg hover:bg-green-50" onClick={() => window.open(file.url, '_blank')}>
+                                            <Paperclip className="h-3 w-3 mr-1 text-green-600" /> {file.name}
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -1467,9 +1495,9 @@ export default function OfficeTasksPage() {
                                 <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
                                   <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
-                                    <SelectItem value="assegno">Assegno</SelectItem>
                                     <SelectItem value="contanti">Contanti</SelectItem>
+                                    <SelectItem value="assegno">Assegno</SelectItem>
+                                    <SelectItem value="bonifico">Bonifico</SelectItem>
                                     <SelectItem value="carta">Carta di Credito</SelectItem>
                                   </SelectContent>
                                 </Select>
@@ -1654,7 +1682,7 @@ export default function OfficeTasksPage() {
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
                                 <div className="mt-2 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie {companySettings.name}</p>
-                                  <p className="text-xs font-mono font-bold text-primary">{companySettings.iban}</p>
+                                  <p className="text-xs font-mono font-bold text-primary break-all">{companySettings.iban}</p>
                                 </div>
                               )}
                             </div>
@@ -1692,132 +1720,14 @@ export default function OfficeTasksPage() {
                   </ScrollArea>
                 </TabsContent>
               </Tabs>
-            ) : (<div className="flex-1 flex items-center justify-center bg-white"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>)}
-          </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end shrink-0">
-            <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal Configurazione Colonne */}
-      <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
-        <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden flex flex-col">
-          <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><MoveHorizontal className="h-8 w-8" /></div>
-              <div>
-                <DialogTitle className="text-2xl font-black">Configura Workflow</DialogTitle>
-                <p className="text-[10px] font-black uppercase text-primary mt-1">Personalizza le fasi del processo operativo</p>
-              </div>
             </div>
-          </DialogHeader>
-          <ScrollArea className="flex-1 max-h-[60vh]">
-            <div className="p-8 space-y-6">
-              <div className="space-y-4">
-                {kanbanColumns.map((col, idx) => (
-                  <div key={col.id} className="flex items-center gap-4 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-slate-300 hover:text-primary disabled:opacity-0" 
-                        onClick={() => handleColumnAction('moveUp', col)} 
-                        disabled={idx === 0}
-                      >
-                        <ChevronUp className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-slate-300 hover:text-primary disabled:opacity-0" 
-                        onClick={() => handleColumnAction('moveDown', col)} 
-                        disabled={idx === kanbanColumns.length - 1}
-                      >
-                        <ChevronDown className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <div className="flex-1 grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Titolo Colonna</Label>
-                        <Input 
-                          className="h-10 font-bold uppercase text-xs rounded-xl bg-slate-50 border-none"
-                          value={col.title}
-                          onChange={(e) => handleColumnAction('edit', { ...col, title: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Stato Sistema</Label>
-                        <Select value={col.status} onValueChange={(v: any) => handleColumnAction('edit', { ...col, status: v })}>
-                          <SelectTrigger className="h-10 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending" className="text-[10px] font-black uppercase">In Attesa</SelectItem>
-                            <SelectItem value="in_progress" className="text-[10px] font-black uppercase">In Lavorazione</SelectItem>
-                            <SelectItem value="completed" className="text-[10px] font-black uppercase">Completata</SelectItem>
-                            <SelectItem value="suspended" className="text-[10px] font-black uppercase">Sospensioni</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <Button variant="ghost" size="icon" className="text-destructive hover:bg-red-50 rounded-xl mt-4" onClick={() => handleColumnAction('delete', col)}><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-              </div>
-              <Button variant="outline" className="w-full h-14 rounded-2xl border-dashed border-2 font-black uppercase text-[10px] gap-2 text-primary border-primary/20 hover:bg-primary/5" onClick={() => handleColumnAction('add')}>
-                <Plus className="h-5 w-5" /> Aggiungi Nuova Colonna
-              </Button>
-            </div>
-          </ScrollArea>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
-            <Button onClick={() => setIsColumnModalOpen(false)} className="rounded-xl font-black px-12 h-14 bg-primary text-white shadow-lg shadow-primary/20 w-full">Salva Configurazione</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-        <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-8 border-b bg-slate-50/50">
-            <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
-            <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
-          </DialogHeader>
-          <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
-            {checklistTemplates.map(tpl => (
-              <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
-                  </div>
-                  <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                </div>
-              </Card>
-            ))}
-          </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50">
-            <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-        <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
-            <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
-          </DialogHeader>
-          <div className="p-8 space-y-6 bg-white">
-            <div className="space-y-3">
-              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-              <Textarea placeholder="Indica il motivo..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
-            <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-black">Annulla</Button>
-            <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  </DashboardLayout>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </DashboardLayout>
   );
 }
 
