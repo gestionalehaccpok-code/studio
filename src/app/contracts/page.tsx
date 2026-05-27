@@ -23,6 +23,9 @@ import {
   FileText, 
   Paperclip, 
   ChevronRight, 
+  ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   CheckCircle2, 
   Mail,
   PlusCircle,
@@ -50,8 +53,6 @@ import {
   CheckCircle,
   Clock,
   ListTodo,
-  ChevronsLeft,
-  ChevronsRight,
   Info,
   Archive,
   Pencil,
@@ -517,7 +518,7 @@ function ContrattiContent() {
     }
     nextItems[itemIdx].trainees = nextTrainees;
     nextItems[itemIdx].qty = nextTrainees.length;
-    setNewContractData({ ...newContractData, items: nextTrainees });
+    setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
   };
 
@@ -933,9 +934,15 @@ function ContrattiContent() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
-                  <div><DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle><p className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Dettaglio Pratica Contrattuale</p></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Dettaglio Pratica Contrattuale</DialogDescription>
+                  </div>
                 </div>
-                <div className="flex gap-3"><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}><Printer className="h-4 w-4" /> Stampa Contratto</Button><Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center shadow-sm", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge></div>
+                <div className="flex gap-3">
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}><Printer className="h-4 w-4" /> Stampa Contratto</Button>
+                  <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center shadow-sm", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
+                </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
@@ -1011,7 +1018,7 @@ function ContrattiContent() {
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black tracking-tight">Gestione Lavorazione {selectedOperationalContract?.id}</DialogTitle><p className="text-[10px] font-black uppercase text-blue-600 mt-1">Stato avanzamento e coordinamento operativo</p></div></div></DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {selectedOperationalContract ? (
-                <ScrollArea className="flex-1 p-10">
+                <ScrollArea className="flex-1 p-4 md:p-10">
                   <div className="max-w-4xl mx-auto space-y-12 pb-12">
                     <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
                       <CardHeader className="bg-slate-50/80 border-b py-4">
