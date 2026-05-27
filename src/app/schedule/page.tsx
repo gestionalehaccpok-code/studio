@@ -48,6 +48,7 @@ import {
   ChevronDown,
   MapPin,
   Globe,
+  Calendar,
   CalendarDays,
   FileDown,
   Clock,
@@ -1248,3 +1249,5 @@ export default function ScadenzarioPage() {
     </DashboardLayout>
   );
 }
+
+function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
