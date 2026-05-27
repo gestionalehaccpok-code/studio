@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -283,7 +282,7 @@ export default function ScadenzarioPage() {
     return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
   }, [currentUserProfile]);
 
-  const isSuperadmin = currentUserProfile?.role === 'superadmin', [currentUserProfile];
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
   // Set of uniqueIds present in any active work plan
   const plannedItemIdsSet = useMemo(() => {
