@@ -87,7 +87,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, isWithinInterval, startOfDay, endOfDay, isPast } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, IntegrationEntry, ResolutionEntry, ChecklistTemplate, Quote } from "@/lib/types";
+import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, IntegrationEntry, ResolutionEntry, ChecklistTemplate, Quote, SystemUser } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -153,7 +153,7 @@ const calculateTotalLordoForContract = (contract: Contract) => {
 
 function ContrattiContent() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
-  const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
+  const { clients: allClients, isLoading: isClientsLoading, addClient, updateClient } = useClients();
   const { quotes, isLoading: isQuotesLoading } = useQuotes();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices, categories, checklistTemplates, mailSettings, companySettings } = useServices();
@@ -662,6 +662,16 @@ function ContrattiContent() {
       await addClient(JSON.parse(JSON.stringify(clientPayload)));
       targetClientId = newId;
     }
+    
+    // Auto-associazione del consulente se è un nuovo cliente creato da lui
+    if (clientCreationMode === 'manual' && currentUserProfile.role === 'consulente') {
+      const client = allClients.find(c => c.id === targetClientId);
+      if (client && !(client.assignedUserIds || []).includes(currentUserProfile.id)) {
+        const nextIds = [...(client.assignedUserIds || []), currentUserProfile.id];
+        updateClient(client.id, { assignedUserIds: nextIds });
+      }
+    }
+
     let finalSignature: any = null;
     if (status === 'active') {
       if (signatureMethod === 'grafica' && hasSignature) finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL('image/png') };
@@ -728,7 +738,7 @@ function ContrattiContent() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     const isDone = !nextInst[instIdx].paid;
     nextInst[instIdx] = { ...nextInst[instIdx], paid: isDone, paidDate: isDone ? format(new Date(), 'dd-MM-yyyy') : undefined };
-    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const newStatus = totalPaid >= calculateTotalLordoForContract(selectedPaymentContract) - 0.01 ? 'saldato' : 'parziale';
     updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: newStatus as PaymentStatus });
     toast({ title: isDone ? "Rata Saldata" : "Rata Ripristinata" });
@@ -956,23 +966,35 @@ function ContrattiContent() {
                 const doneChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
                 const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
                 const isSuspended = job.items?.some(i => i.status === 'suspended');
+                const client = allClients.find(c => c.id === job.clientId);
+                
+                // Determiniamo il consulente associato al cliente per la visualizzazione in colonna
+                const assignedConsultants = (client?.assignedUserIds || [])
+                  .map(uid => users.find(u => u.id === uid))
+                  .filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
+
                 return (
-                  <TableRow key={job.id} className={cn("hover:bg-slate-50/50 transition-colors h-16 group", isSuspended && "bg-orange-50/80 border-orange-200")}><TableCell className="pl-6"><div className="flex flex-col"><div className="flex items-center gap-2"><span className="font-black text-primary uppercase text-sm">{job.id}</span>{isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600" />}</div>{(job.globalAssignedToIds || []).length > 0 && <Badge variant="outline" className="w-fit bg-blue-50 text-blue-700 text-[8px] font-black uppercase px-1.5 h-4 mt-1"><UserCheck className="h-2 w-2 mr-1" /> Presa in carico</Badge>}</div></TableCell><TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
-                  <TableCell>
+                  <TableRow key={job.id} className={cn("hover:bg-slate-50/50 transition-colors h-16 group", isSuspended && "bg-orange-50/80 border-orange-200")}><TableCell className="pl-6"><div className="flex flex-col"><div className="flex items-center gap-2"><span className="font-black text-primary uppercase text-sm">{job.id}</span>{isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600" />}</div>{(job.globalAssignedToIds || []).length > 0 && <Badge variant="outline" className="w-fit bg-blue-50 text-blue-700 text-[8px] font-black uppercase px-1.5 h-4 mt-1"><UserCheck className="h-2 w-2 mr-1" /> Presa in carico</Badge>}</div></TableCell><TableCell className="font-bold text-xs uppercase">{client?.name}</TableCell><TableCell>
                     <div className="flex flex-col gap-0.5">
-                      {(() => {
-                        const client = allClients.find(c => c.id === job.clientId);
-                        const assignedConsultants = (client?.assignedUserIds || []).map(uid => users.find(u => u.id === uid)).filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
-                        if (assignedConsultants.length > 0) {
-                          return assignedConsultants.map(u => (
-                            <span key={u?.id} className="text-[10px] font-black uppercase text-slate-600">{u?.name}</span>
-                          ));
-                        }
-                        return <span className="text-[10px] font-black text-red-400 uppercase italic">Non assegnato</span>;
-                      })()}
+                      {assignedConsultants.length > 0 ? assignedConsultants.map(u => (
+                        <span key={u?.id} className="text-[10px] font-black uppercase text-slate-600">{u?.name}</span>
+                      )) : <span className="text-[10px] font-black text-red-400 uppercase italic">Non assegnato</span>}
                     </div>
-                  </TableCell>
-                  <TableCell><div className="flex flex-col"><span className="font-black text-xs text-slate-800">€{calculateTotalLordoForContract(job).toLocaleString('it-IT')}</span>{getPaymentBadge(job.paymentStatus)}</div></TableCell><TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Dettaglio"><Eye className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>{isAdminOrOffice && (<Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>)}<Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button></div></TableCell></TableRow>
+                  </TableCell><TableCell><div className="flex flex-col"><span className="font-black text-xs text-slate-800">€{calculateTotalLordoForContract(job).toLocaleString('it-IT')}</span>{getPaymentBadge(job.paymentStatus)}</div></TableCell><TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1">
+                    {isAdminOrOffice && job.status !== 'archived' && job.paymentStatus === 'saldato' && progress === 100 && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => { updateJob(job.id, { status: 'archived' }); toast({ title: "Contratto Archiviato" }); }} title="Archivia"><Archive className="h-4 w-4" /></Button>
+                    )}
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Dettaglio"><Eye className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>{isAdminOrOffice && (<Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>)}<Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
+                    {isAdminOrOffice && (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                          <AlertDialogHeader><AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente il contratto <strong>{job.id}</strong>? Questa azione non può essere annullata.</AlertDialogDescription></AlertDialogHeader>
+                          <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => { deleteJob(job.id); toast({ title: "Contratto Eliminato" }); }} className="bg-red-600 hover:bg-red-700 rounded-xl font-black">Elimina</AlertDialogAction></AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </div></TableCell></TableRow>
                 );
               })}</TableBody></Table><div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4"><div className="text-xs font-bold text-slate-500">Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti</div><div className="flex items-center gap-2"><Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button><Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button><div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div><Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button><Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button></div></div></CardContent></Card>
             </Tabs>
@@ -1075,7 +1097,7 @@ function ContrattiContent() {
                         )}
                       </div></div>
                     </div>
-                  </Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Proposta Economica</p><div className="space-y-8"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile Rett.</p><p className="text-2xl font-bold">€{financialSummary.taxable.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{financialSummary.vat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center py-4 border-b border-white/20"><p className="text-xs font-black uppercase">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{financialSummary.grandTotal.toLocaleString('it-IT')}</p></div>{newContractData.paymentMethod === 'pagamento_rateale' && wizardInstallments.length > 0 && (<div className="space-y-3 pt-4"><p className="text-[10px] font-black uppercase opacity-50 tracking-widest">Piano Rateale Stimato</p><div className="grid grid-cols-2 gap-y-2 gap-x-6">{wizardInstallments.map((inst, i)=>(<div key={i} className="flex justify-between text-[11px] font-bold border-b border-white/10 pb-1"><span>{inst.date}</span><span>€{inst.amount.toLocaleString('it-IT')}</span></div>))}</div></div>)}</div></div></div></div></ScrollArea>
+                  </Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Proposta Economica</p><div className="space-y-8"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{financialSummary.taxable.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{financialSummary.vat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center py-4 border-b border-white/20"><p className="text-xs font-black uppercase">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{financialSummary.grandTotal.toLocaleString('it-IT')}</p></div>{newContractData.paymentMethod === 'pagamento_rateale' && wizardInstallments.length > 0 && (<div className="space-y-3 pt-4"><p className="text-[10px] font-black uppercase opacity-50 tracking-widest">Piano Rateale Stimato</p><div className="grid grid-cols-2 gap-y-2 gap-x-6">{wizardInstallments.map((inst, i)=>(<div key={i} className="flex justify-between text-[11px] font-bold border-b border-white/10 pb-1"><span>{inst.date}</span><span>€{inst.amount.toLocaleString('it-IT')}</span></div>))}</div></div>)}</div></div></div></div></ScrollArea>
                 )}
                 {wizardStep === 6 && (
                   <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={async () => {
@@ -1130,7 +1152,8 @@ function ContrattiContent() {
                                   </div>
                                 ) : (
                                   <p className="font-black text-xs text-primary">{detailTechnicalDeadline ? format(parseISO(detailTechnicalDeadline), 'dd-MM-yyyy') : 'N/D'}</p>
-                                )}</div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>{isAdminOrOffice && (<Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary gap-1" onClick={handleSaveDetailNotes} disabled={isSavingNotes}>{isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Salva Note</Button>)}</div><div className="space-y-4">{isAdminOrOffice ? (<Textarea className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner text-xs font-medium p-4" value={detailOfficeNotes} onChange={(e) => setDetailOfficeNotes(e.target.value)} placeholder="Inserisci qui le comunicazioni..." />) : (<div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota."}</div>)}{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (<div className="space-y-3 mt-4"><p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Integrazioni Consulente</p>{selectedViewContract.integrations.map((int: IntegrationEntry) => (<div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 group/int"><div className="flex justify-between items-center"><div className="flex items-center gap-2"><span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span><span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span></div></div><p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p></div>))}</div>)}</div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>{isAdminOrOffice && (<><Button variant="outline" size="sm" className="h-6 rounded-lg font-black text-[8px] uppercase gap-1 border-primary text-primary" onClick={() => detailAttachmentInputRef.current?.click()} disabled={isUploadingAttachment}>{isUploadingAttachment ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Upload className="h-2.5 w-2.5" />} Aggiungi</Button></>)}</div><div className="space-y-6"><div className="space-y-2">{selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (selectedViewContract.attachments.map((file: any, i: number) => (
+                                )}</div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>{isAdminOrOffice && (<Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary gap-1" onClick={handleSaveDetailNotes} disabled={isSavingNotes}>{isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Salva Note</Button>)}</div><div className="space-y-4">{isAdminOrOffice ? (<Textarea className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner text-xs font-medium p-4" value={detailOfficeNotes} onChange={(e) => setDetailOfficeNotes(e.target.value)} placeholder="Inserisci qui le comunicazioni..." />) : (<div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota."}</div>)}{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (<div className="space-y-3 mt-4"><p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Integrazioni Consulente</p>{selectedViewContract.integrations.map((int: IntegrationEntry) => (
+                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 group/int"><div className="flex justify-between items-center"><div className="flex items-center gap-2"><span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span><span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span></div></div><p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p></div>))}</div>)}</div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>{isAdminOrOffice && (<><Button variant="outline" size="sm" className="h-6 rounded-lg font-black text-[8px] uppercase gap-1 border-primary text-primary" onClick={() => detailAttachmentInputRef.current?.click()} disabled={isUploadingAttachment}>{isUploadingAttachment ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Upload className="h-2.5 w-2.5" />} Aggiungi</Button></>)}</div><div className="space-y-6"><div className="space-y-2">{selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (selectedViewContract.attachments.map((file: any, i: number) => (
                                     <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors group">
                                       <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => file.url && window.open(file.url, '_blank')}>
                                         <div className="p-2 bg-white rounded-lg border text-primary shadow-sm"><FileText className="h-4 w-4" /></div>
@@ -1196,115 +1219,7 @@ function ContrattiContent() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {selectedOperationalContract ? (
-                <ScrollArea className="flex-1 p-4 md:p-10">
-                  <div className="max-w-5xl mx-auto space-y-12 pb-12">
-                    <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
-                      <CardHeader className="bg-slate-50/80 border-b py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm"><Users className="h-5 w-5" /></div>
-                          <div>
-                            <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
-                            <CardDescription className="text-[10px] font-bold uppercase">Membri incaricati della pratica</CardDescription>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="p-6">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                          {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                            <div 
-                              key={u.id} 
-                              className={cn(
-                                "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
-                                (selectedOperationalContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
-                              )}
-                              onClick={() => toggleAssignment(selectedOperationalContract.id, u.id)}
-                            >
-                              <Checkbox checked={(selectedOperationalContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(selectedOperationalContract.id, u.id)} />
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
-                                <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-between border-b pb-3">
-                        <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Amministrativa Globale</h4>
-                        <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedOperationalContract.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
-                      </div>
-                      <div className="space-y-3">
-                        <div className="flex gap-2 max-w-2xl">
-                          <Input placeholder="Nuovo compito..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedOperationalContract.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract.id}-global`]: e.target.value })} />
-                          <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract.id, 'global')}><Plus className="h-4 w-4" /></Button>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {(selectedOperationalContract.globalChecklist || []).map((item, cIdx) => (
-                            <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                              <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, 'global', item.id)} />
-                              <div className="flex-1">
-                                <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
-                                {item.completed && item.completedAt && (
-                                  <p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>
-                                )}
-                              </div>
-                              <div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-300 hover:text-primary" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, 'global', cIdx, 'up')} disabled={cIdx === 0}><ChevronUp className="h-3 w-3" /></Button>
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-300 hover:text-primary" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, 'global', cIdx, 'down')} disabled={cIdx === (selectedOperationalContract.globalChecklist?.length || 0) - 1}><ChevronDown className="h-3 w-3" /></Button>
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-8">
-                      <h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest px-2">Checklist Tecniche per Prestazione</h4>
-                      {selectedOperationalContract.items?.map((item, idx) => (
-                        <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden group/item border-l-4 border-l-blue-500">
-                          <div className="p-5 bg-slate-50/80 border-b flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <span className="text-sm font-black uppercase text-slate-800">{item.name}</span>
-                              <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedOperationalContract.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template</Button>
-                            </div>
-                            <Select value={item.status} onValueChange={(v) => {
-                              const next = JSON.parse(JSON.stringify(selectedOperationalContract.items));
-                              next[idx].status = v;
-                              updateJob(selectedOperationalContract.id, { items: next });
-                            }}>
-                              <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
-                              <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent>
-                            </Select>
-                          </div>
-                          <div className="p-8 space-y-4">
-                            <div className="flex gap-2 max-w-xl mb-4">
-                              <Input placeholder="Nuovo compito tecnico..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedOperationalContract.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract.id}-${idx}`]: e.target.value })} />
-                              <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract.id, idx)}><Plus className="h-4 w-4" /></Button>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              {item.operationalChecklist?.map((chk, cIdx) => (
-                                <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                                  <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, idx, chk.id)} />
-                                  <div className="flex-1">
-                                    <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
-                                  </div>
-                                  <div className="flex flex-col gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" className="h-5 w-5 text-slate-300 hover:text-primary" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, idx, cIdx, 'up')} disabled={cIdx === 0}><ChevronUp className="h-3 w-3" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-5 w-5 text-slate-300 hover:text-primary" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, idx, cIdx, 'down')} disabled={cIdx === (item.operationalChecklist?.length || 0) - 1}><ChevronDown className="h-3 w-3" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-                </ScrollArea>
+                <ScrollArea className="flex-1 p-10"><div className="max-w-4xl mx-auto space-y-12 pb-12"><Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden"><CardHeader className="bg-slate-50/80 border-b py-4"><div className="flex items-center gap-3"><Users className="h-5 w-5 text-blue-600" /><div><CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle><CardDescription className="text-[10px] font-bold uppercase">Membri incaricati della pratica</CardDescription></div></div></CardHeader><CardContent className="p-6"><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (<div key={u.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedOperationalContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} onClick={() => toggleAssignment(selectedOperationalContract.id, u.id)}><Checkbox checked={(selectedOperationalContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(selectedOperationalContract.id, u.id)} /><span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span></div>))}</div></CardContent></Card><div className="space-y-6"><div className="flex items-center justify-between border-b pb-3"><h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Globale Pratica</h4><Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedOperationalContract.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button></div><div className="space-y-3"><div className="flex gap-2 max-w-2xl"><Input placeholder="Nuovo compito..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedOperationalContract.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract.id}-global`]: e.target.value })} /><Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract.id, 'global')}><Plus className="h-4 w-4" /></Button></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{(selectedOperationalContract.globalChecklist || []).map((item, cIdx) => (<div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100")}><Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, 'global', item.id)} /><div className="flex-1"><p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>{item.completed && item.completedAt && (<p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>)}</div><div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, 'global', cIdx, 'up')} disabled={cIdx === 0}><ChevronUp className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, 'global', cIdx, 'down')} disabled={cIdx === (selectedOperationalContract.globalChecklist?.length || 0) - 1}><ChevronDown className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div></div></div><div className="space-y-8"><h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest px-2">Checklist Tecniche Prestazioni</h4>{selectedOperationalContract.items?.map((item, idx) => (<Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden group/item border-l-4 border-l-blue-500"><div className="p-5 bg-slate-50/80 border-b flex items-center justify-between"><div className="flex items-center gap-3"><span className="text-sm font-black uppercase text-slate-800">{item.name}</span><Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedOperationalContract.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Template</Button></div><Select value={item.status} onValueChange={(v) => {const next = JSON.parse(JSON.stringify(selectedOperationalContract.items)); next[idx].status = v; updateJob(selectedOperationalContract.id, { items: next });}}><SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent></Select></div><div className="p-8 space-y-4"><div className="flex gap-2 max-w-xl mb-4"><Input placeholder="Nuovo compito tecnico..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedOperationalContract.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract.id}-${idx}`]: e.target.value })} /><Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract.id, idx)}><Plus className="h-4 w-4" /></Button></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{item.operationalChecklist?.map((chk, cIdx) => (<div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}><Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, idx, chk.id)} /><div className="flex-1"><p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p></div><div className="flex flex-col gap-0.5 opacity-0 group-hover/chk:opacity-100"><Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, idx, cIdx, 'up')} disabled={cIdx === 0}><ChevronUp className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleMoveCheckItem(selectedOperationalContract.id, idx, cIdx, 'down')} disabled={cIdx === (item.operationalChecklist?.length || 0) - 1}><ChevronDown className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div></div></Card>))}</div></div></ScrollArea>
               ) : (<div className="flex-1 flex items-center justify-center bg-white"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>)}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0"><Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] shadow-sm bg-white" onClick={() => setViewingOperationalId(null)}>Chiudi Gestione</Button></DialogFooter>
@@ -1428,4 +1343,7 @@ function ContrattiContent() {
 
 export default function ContrattiPage() {
   return (<Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}><ContrattiContent /></Suspense>);
+}
+function isValidDate(d: any) {
+  return d instanceof Date && !isNaN(d.getTime());
 }
