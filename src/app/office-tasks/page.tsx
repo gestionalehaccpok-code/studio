@@ -124,7 +124,9 @@ export default function OfficeTasksPage() {
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'this_week' | 'overdue'>('all');
   const [isUrgentFilter, setIsUrgentFilter] = useState(false);
+  const [isSuspendedFilter, setIsSuspendedFilter] = useState(false);
   const [showAllOfficeTasks, setShowAllOfficeTasks] = useState(false);
+  const [collapsedColumns, setCollapsedColumns] = useState<string[]>([]);
   
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
@@ -166,12 +168,12 @@ export default function OfficeTasksPage() {
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
   const myIdentityAliases = useMemo(() => {
-    if (!authUser || !users.length) return [];
+    if (!authUser || !allUsers.length) return [];
     const email = authUser.email?.toLowerCase();
     return users
       .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
       .map(u => u.id);
-  }, [authUser, users]);
+  }, [authUser, allUsers]);
 
   const globalTasks = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -266,20 +268,22 @@ export default function OfficeTasksPage() {
       }
 
       const matchesUrgent = !isUrgentFilter || t.isUrgent;
+      const matchesSuspended = !isSuspendedFilter || t.isSuspended;
 
-      return matchesSearch && matchesConsultant && matchesDeadline && matchesUrgent;
+      return matchesSearch && matchesConsultant && matchesDeadline && matchesUrgent && matchesSuspended;
     });
-  }, [globalTasks, searchQuery, consultantFilter, deadlineFilter, isUrgentFilter]);
+  }, [globalTasks, searchQuery, consultantFilter, deadlineFilter, isUrgentFilter, isSuspendedFilter]);
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
 
-  useEffect(() => {
-    if (selectedViewContract) {
-      setDetailOfficeNotes(selectedViewContract.officeNotes || "");
-      setDetailTechnicalDeadline(selectedViewContract.technicalDeadline || "");
-    }
-  }, [selectedViewContract]);
+  const toggleColumnCollapse = (columnId: string) => {
+    setCollapsedColumns(prev => 
+      prev.includes(columnId) 
+        ? prev.filter(id => id !== columnId) 
+        : [...prev, columnId]
+    );
+  };
 
   const calculateTotalLordoForContract = (contract: Contract) => {
     const items = contract.items || [];
@@ -776,10 +780,28 @@ export default function OfficeTasksPage() {
             </div>
           </Card>
 
-          { (deadlineFilter !== 'all' || isUrgentFilter) && (
+          <Card 
+            className={cn(
+              "p-6 cursor-pointer border-none shadow-sm transition-all hover:shadow-md rounded-[2rem]",
+              isSuspendedFilter ? "ring-2 ring-orange-500 bg-orange-50" : "bg-white"
+            )}
+            onClick={() => setIsSuspendedFilter(!isSuspendedFilter)}
+          >
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-orange-600 tracking-widest">Lavorazioni Sospese</p>
+                <p className="text-3xl font-black text-slate-800">{globalTasks.filter(t => t.isSuspended).length}</p>
+              </div>
+              <div className="p-4 bg-orange-100 text-orange-600 rounded-2xl shadow-inner">
+                <PauseCircle className="h-8 w-8" />
+              </div>
+            </div>
+          </Card>
+
+          { (deadlineFilter !== 'all' || isUrgentFilter || isSuspendedFilter) && (
             <Card 
-              className="p-6 cursor-pointer border-2 border-dashed border-primary/20 bg-primary/5 shadow-sm transition-all hover:bg-primary/10 rounded-[2rem] flex items-center justify-center gap-3"
-              onClick={() => { setDeadlineFilter('all'); setIsUrgentFilter(false); }}
+              className="p-6 cursor-pointer border-2 border-dashed border-primary/20 bg-primary/5 shadow-sm transition-all hover:bg-primary/10 rounded-[2rem] flex items-center justify-center gap-3 col-span-full"
+              onClick={() => { setDeadlineFilter('all'); setIsUrgentFilter(false); setIsSuspendedFilter(false); }}
             >
               <RefreshCw className="h-6 w-6 text-primary" />
               <div className="text-center">
@@ -813,6 +835,7 @@ export default function OfficeTasksPage() {
           <CardContent className="p-6">
             <div className="space-y-12 pb-20">
               {kanbanColumns.map(column => {
+                const isCollapsed = collapsedColumns.includes(column.id);
                 const tasks = filteredTasks.filter(t => {
                   if (t.kanbanColumnId) return t.kanbanColumnId === column.id;
                   const firstMatchingColumn = kanbanColumns.find(c => {
@@ -825,142 +848,160 @@ export default function OfficeTasksPage() {
                 return (
                   <div 
                     key={column.id} 
-                    className="space-y-6 animate-in fade-in slide-in-from-bottom-4"
+                    className={cn(
+                      "space-y-6 animate-in fade-in slide-in-from-bottom-4",
+                      isCollapsed && "space-y-2 opacity-80"
+                    )}
                     onDrop={(e) => handleOnDrop(e, column)}
                     onDragOver={handleDragOver}
                   >
                     <div className="flex items-center gap-3 px-4">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 rounded-lg text-slate-400 hover:text-primary transition-transform"
+                        onClick={() => toggleColumnCollapse(column.id)}
+                      >
+                        {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </Button>
                       <div className={cn(
                         "h-3 w-3 rounded-full shadow-sm",
                         column.status === 'pending' ? "bg-slate-400" :
                         column.status === 'in_progress' ? "bg-blue-600" :
                         column.status === 'completed' ? "bg-green-600" : "bg-orange-600"
                       )} />
-                      <h3 className="font-black uppercase text-sm tracking-widest text-slate-800">{column.title}</h3>
+                      <h3 
+                        className="font-black uppercase text-sm tracking-widest text-slate-800 cursor-pointer"
+                        onClick={() => toggleColumnCollapse(column.id)}
+                      >
+                        {column.title}
+                      </h3>
                       <Badge variant="secondary" className="text-[10px] font-black bg-white border-slate-200 text-slate-500 shadow-sm">{tasks.length}</Badge>
                       <div className="h-px flex-1 bg-slate-100 ml-4" />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                      {tasks.map((task) => (
-                        <Card 
-                          key={task.id} 
-                          draggable
-                          onDragStart={(e) => handleOnDragStart(e, task.id)}
-                          className={cn(
-                            "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white relative",
-                            task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30",
-                            task.isUrgent && "ring-2 ring-red-500 shadow-lg shadow-red-100"
-                          )}
-                          onClick={() => setViewingContractId(task.id)}
-                        >
-                          <CardContent className="p-5 space-y-4">
-                            {task.isUrgent && (
-                              <Badge className="absolute -top-3 left-4 bg-red-600 text-white font-black uppercase text-[8px] animate-pulse shadow-md border-none px-2 h-5">
-                                <Flame className="h-2 w-2 mr-1" /> URGENTE
-                              </Badge>
+                    {!isCollapsed && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        {tasks.map((task) => (
+                          <Card 
+                            key={task.id} 
+                            draggable
+                            onDragStart={(e) => handleOnDragStart(e, task.id)}
+                            className={cn(
+                              "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white relative",
+                              task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30",
+                              task.isUrgent && "ring-2 ring-red-500 shadow-lg shadow-red-100"
                             )}
-                            <div className="flex items-start justify-between">
-                              <div className="flex flex-col min-w-0 pr-2">
-                                <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
-                                <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                {isAdminOrOffice && (
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button 
-                                        variant="ghost" 
-                                        size="icon" 
-                                        className="h-8 w-8 rounded-lg text-slate-300 hover:text-primary hover:bg-slate-50"
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <ArrowRightLeft className="h-4 w-4" />
-                                      </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-56 rounded-xl border-none shadow-xl">
-                                      <div className="p-2 border-b bg-slate-50/50">
-                                        <p className="text-[9px] font-black uppercase text-slate-400 px-2">Azioni Pratica:</p>
-                                      </div>
-                                      <DropdownMenuItem 
-                                        className={cn(
-                                          "text-xs font-bold uppercase py-3 cursor-pointer",
-                                          task.isUrgent ? "text-slate-600" : "text-red-600"
-                                        )}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          updateJob(task.id, { isUrgent: !task.isUrgent });
-                                          toast({ title: task.isUrgent ? "Urgenza Rimossa" : "Pratica Segnata come Urgente" });
-                                        }}
-                                      >
-                                        <AlertCircle className="h-3 w-3 mr-2" />
-                                        {task.isUrgent ? 'Rimuovi Urgenza' : 'Segna come Urgente'}
-                                      </DropdownMenuItem>
-                                      <Separator />
-                                      <div className="p-2 border-b bg-slate-50/50">
-                                        <p className="text-[9px] font-black uppercase text-slate-400 px-2">Sposta in fase:</p>
-                                      </div>
-                                      {kanbanColumns.map(col => (
+                            onClick={() => setViewingContractId(task.id)}
+                          >
+                            <CardContent className="p-5 space-y-4">
+                              {task.isUrgent && (
+                                <Badge className="absolute -top-3 left-4 bg-red-600 text-white font-black uppercase text-[8px] animate-pulse shadow-md border-none px-2 h-5">
+                                  <Flame className="h-2 w-2 mr-1" /> URGENTE
+                                </Badge>
+                              )}
+                              <div className="flex items-start justify-between">
+                                <div className="flex flex-col min-w-0 pr-2">
+                                  <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
+                                  <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {isAdminOrOffice && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button 
+                                          variant="ghost" 
+                                          size="icon" 
+                                          className="h-8 w-8 rounded-lg text-slate-300 hover:text-primary hover:bg-slate-50"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <ArrowRightLeft className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="w-56 rounded-xl border-none shadow-xl">
+                                        <div className="p-2 border-b bg-slate-50/50">
+                                          <p className="text-[9px] font-black uppercase text-slate-400 px-2">Azioni Pratica:</p>
+                                        </div>
                                         <DropdownMenuItem 
-                                          key={col.id} 
                                           className={cn(
                                             "text-xs font-bold uppercase py-3 cursor-pointer",
-                                            task.kanbanColumnId === col.id && "bg-primary/5 text-primary"
+                                            task.isUrgent ? "text-slate-600" : "text-red-600"
                                           )}
-                                          disabled={task.kanbanColumnId === col.id}
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            handleMoveTask(task.id, col);
+                                            updateJob(task.id, { isUrgent: !task.isUrgent });
+                                            toast({ title: task.isUrgent ? "Urgenza Rimossa" : "Pratica Segnata come Urgente" });
                                           }}
                                         >
-                                          {col.title}
+                                          <AlertCircle className="h-3 w-3 mr-2" />
+                                          {task.isUrgent ? 'Rimuovi Urgenza' : 'Segna come Urgente'}
                                         </DropdownMenuItem>
-                                      ))}
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
-                                )}
-                                <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors" />
-                              </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
-                                <span>Checklist</span>
-                                <span className="text-primary">{task.progress}%</span>
-                              </div>
-                              <Progress value={task.progress} className="h-1 shadow-inner bg-slate-100" />
-                            </div>
-
-                            <div className="flex items-center justify-between pt-2 border-t border-slate-50">
-                              <div className={cn(
-                                "flex items-center gap-1.5 text-[9px] font-black uppercase px-2 py-1 rounded-lg",
-                                (task.status !== 'completed' && task.deadline && isPast(endOfDay(parseISO(task.deadline)))) 
-                                  ? "bg-red-50 text-red-600" 
-                                  : "bg-slate-50 text-slate-500"
-                              )}>
-                                <Calendar className="h-3 w-3" />
-                                {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
-                              </div>
-                              <div className="flex -space-x-2">
-                                {task.officeNotes && (
-                                  <div className="h-6 w-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-amber-600 shadow-sm" title="Note Presenti">
-                                    <MessageSquare className="h-3 w-3" />
-                                  </div>
-                                )}
-                                <div className="h-6 w-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-slate-400 shadow-sm" title={task.creatorName}>
-                                  <User className="h-3 w-3" />
+                                        <Separator />
+                                        <div className="p-2 border-b bg-slate-50/50">
+                                          <p className="text-[9px] font-black uppercase text-slate-400 px-2">Sposta in fase:</p>
+                                        </div>
+                                        {kanbanColumns.map(col => (
+                                          <DropdownMenuItem 
+                                            key={col.id} 
+                                            className={cn(
+                                              "text-xs font-bold uppercase py-3 cursor-pointer",
+                                              task.kanbanColumnId === col.id && "bg-primary/5 text-primary"
+                                            )}
+                                            disabled={task.kanbanColumnId === col.id}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleMoveTask(task.id, col);
+                                            }}
+                                          >
+                                            {col.title}
+                                          </DropdownMenuItem>
+                                        ))}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  )}
+                                  <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors" />
                                 </div>
                               </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                      {tasks.length === 0 && (
-                        <div className="col-span-full py-12 text-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed">
-                          <p className="text-[10px] font-black uppercase text-slate-300 tracking-tighter">Nessuna pratica in questa fase</p>
-                        </div>
-                      )}
-                    </div>
+
+                              <div className="space-y-1.5">
+                                <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
+                                  <span>Checklist</span>
+                                  <span className="text-primary">{task.progress}%</span>
+                                </div>
+                                <Progress value={task.progress} className="h-1 shadow-inner bg-slate-100" />
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-50">
+                                <div className={cn(
+                                  "flex items-center gap-1.5 text-[9px] font-black uppercase px-2 py-1 rounded-lg",
+                                  (task.status !== 'completed' && task.deadline && isPast(endOfDay(parseISO(task.deadline)))) 
+                                    ? "bg-red-50 text-red-600" 
+                                    : "bg-slate-50 text-slate-500"
+                                )}>
+                                  <Calendar className="h-3 w-3" />
+                                  {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
+                                </div>
+                                <div className="flex -space-x-2">
+                                  {task.officeNotes && (
+                                    <div className="h-6 w-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-amber-600 shadow-sm" title="Note Presenti">
+                                      <MessageSquare className="h-3 w-3" />
+                                    </div>
+                                  )}
+                                  <div className="h-6 w-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-slate-400 shadow-sm" title={task.creatorName}>
+                                    <User className="h-3 w-3" />
+                                  </div>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                        {tasks.length === 0 && (
+                          <div className="col-span-full py-12 text-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed">
+                            <p className="text-[10px] font-black uppercase text-slate-300 tracking-tighter">Nessuna pratica in questa fase</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -970,8 +1011,8 @@ export default function OfficeTasksPage() {
 
         {/* Modal Configurazione Colonne */}
         <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
-          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
+          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><MoveHorizontal className="h-8 w-8" /></div>
                 <div>
@@ -980,7 +1021,7 @@ export default function OfficeTasksPage() {
                 </div>
               </div>
             </DialogHeader>
-            <ScrollArea className="max-h-[60vh]">
+            <ScrollArea className="flex-1 max-h-[60vh]">
               <div className="p-8 space-y-6">
                 <div className="space-y-4">
                   {kanbanColumns.map((col, idx) => (
@@ -1036,8 +1077,8 @@ export default function OfficeTasksPage() {
                 </Button>
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button onClick={() => setIsColumnModalOpen(false)} className="rounded-xl font-black px-12 h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Configurazione</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button onClick={() => setIsColumnModalOpen(false)} className="rounded-xl font-black px-12 h-14 bg-primary text-white shadow-lg shadow-primary/20 w-full">Salva Configurazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1064,7 +1105,7 @@ export default function OfficeTasksPage() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
               <Tabs defaultValue="management" className="flex-1 flex flex-col min-h-0">
-                <div className="px-8 border-b bg-white">
+                <div className="px-8 border-b bg-white shrink-0">
                   <TabsList className="bg-transparent border-none p-0 h-14">
                     <TabsTrigger value="management" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Lavorazione Ufficio</TabsTrigger>
                     <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Dettagli Tecnici</TabsTrigger>
@@ -1073,8 +1114,8 @@ export default function OfficeTasksPage() {
                 </div>
                 
                 <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
-                  <ScrollArea className="flex-1 p-10">
-                    <div className="max-w-5xl mx-auto space-y-12">
+                  <ScrollArea className="flex-1 p-4 md:p-10">
+                    <div className="max-w-5xl mx-auto space-y-12 pb-12">
                       <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
                         <CardHeader className="bg-slate-50/80 border-b py-4">
                           <div className="flex items-center gap-3">
@@ -1186,14 +1227,14 @@ export default function OfficeTasksPage() {
                 </TabsContent>
 
                 <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
-                  <ScrollArea className="flex-1">
-                    <div className="p-10 max-w-4xl mx-auto space-y-10 pb-20">
+                  <ScrollArea className="flex-1 p-4 md:p-10">
+                    <div className="max-w-4xl mx-auto space-y-10 pb-20">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
                           <div>
-                            <p className="font-black text-lg text-slate-800 uppercase">{selectedViewClient?.name}</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
+                            <p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p>
+                            <p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -1207,11 +1248,11 @@ export default function OfficeTasksPage() {
                                   <div className="flex gap-2">
                                     <Input 
                                       type="date" 
-                                      className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1 w-28"
+                                      className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1 w-full"
                                       value={detailTechnicalDeadline}
                                       onChange={(e) => setDetailTechnicalDeadline(e.target.value)}
                                     />
-                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={handleSaveDetailNotes}><Save className="h-3.5 w-3.5" /></Button>
+                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary shrink-0" onClick={handleSaveDetailNotes}><Save className="h-3.5 w-3.5" /></Button>
                                   </div>
                                 ) : (
                                   <p className="font-black text-xs text-primary">{detailTechnicalDeadline ? format(parseISO(detailTechnicalDeadline), 'dd-MM-yyyy') : 'N/D'}</p>
@@ -1432,7 +1473,7 @@ export default function OfficeTasksPage() {
                         {selectedViewContract?.items?.map((item: ContractLineItem, idx: number) => (
                           <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <div><p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
                               <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
@@ -1458,8 +1499,8 @@ export default function OfficeTasksPage() {
 
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
-                    <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
+                    <div className="p-4 md:p-10 flex flex-col items-center pb-20">
+                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border rounded-lg">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {companySettings.logoUrl && <img src={companySettings.logoUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
@@ -1481,7 +1522,7 @@ export default function OfficeTasksPage() {
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
                             <div className="space-y-1">
-                              <p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p>
+                              <p className="text-lg font-black text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p>
                               <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
                               <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p>
                               <p className="text-[10px] font-medium text-slate-600">Email: {selectedViewClient?.email}</p>
@@ -1569,9 +1610,9 @@ export default function OfficeTasksPage() {
                         </div>
 
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
-                          <div className="flex-1">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Il Committente (Sottoscrizione Digitale)</p>
-                            {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                          <div className="flex-1 text-center">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
+                            {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 mx-auto object-contain" />}
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione {companySettings.name}</p>
@@ -1585,8 +1626,8 @@ export default function OfficeTasksPage() {
                 </TabsContent>
               </Tabs>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end shrink-0">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1597,7 +1638,7 @@ export default function OfficeTasksPage() {
               <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
               <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
             </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
               {checklistTemplates.map(tpl => (
                 <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
                   <div className="flex items-center justify-between">
