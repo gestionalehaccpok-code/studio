@@ -71,7 +71,8 @@ import {
   StickyNote,
   CopyPlus,
   PlayCircle,
-  RotateCcw
+  RotateCcw,
+  Import
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -679,7 +680,7 @@ function ContrattiContent() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     const isDone = !nextInst[instIdx].paid;
     nextInst[instIdx] = { ...nextInst[instIdx], paid: isDone, paidDate: isDone ? format(new Date(), 'dd-MM-yyyy') : undefined };
-    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const newStatus = totalPaid >= calculateTotalLordoForContract(selectedPaymentContract) - 0.01 ? 'saldato' : 'parziale';
     updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: newStatus as PaymentStatus });
     toast({ title: isDone ? "Rata Saldata" : "Rata Ripristinata" });
@@ -741,28 +742,88 @@ function ContrattiContent() {
     setTimeout(() => { setIsSavingNotes(false); toast({ title: "Dati aggiornati" }); }, 500);
   };
 
+  const handleUpdateIntegration = (integrationId: string) => {
+    if (!selectedViewContract || !editIntegrationMessage.trim()) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).map(int => 
+      int.id === integrationId ? { ...int, message: editIntegrationMessage.trim() } : int
+    );
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    setEditingIntegrationId(null);
+    setEditIntegrationMessage("");
+    toast({ title: "Integrazione Aggiornata" });
+  };
+
+  const handleDeleteIntegration = (integrationId: string) => {
+    if (!selectedViewContract) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).filter(int => int.id !== integrationId);
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    toast({ title: "Integrazione Rimossa" });
+  };
+
+  const handleDeleteIntegrationAttachment = async (integrationId: string, fileUrl: string) => {
+    if (!selectedViewContract) return;
+    
+    const nextIntegrations = (selectedViewContract.integrations || []).map(int => {
+      if (int.id === integrationId) {
+        return {
+          ...int,
+          attachments: (int.attachments || []).filter(a => a.url !== fileUrl)
+        };
+      }
+      return int;
+    });
+
+    try {
+      if (fileUrl.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, fileUrl);
+      }
+      updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+      toast({ title: "Allegato integrazione rimosso" });
+    } catch (err) {
+      toast({ title: "Errore rimozione", variant: "destructive" });
+    }
+  };
+
   const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !selectedViewContract) return;
+    
     setIsUploadingAttachment(true);
     try {
       const path = `attachments/${selectedViewContract.id}/${Date.now()}_${file.name}`;
       const url = await uploadFileToStorage(storage, file, path);
-      updateJob(selectedViewContract.id, { attachments: [...(selectedViewContract.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }] });
-      toast({ title: "Allegato caricato" });
-    } catch (err) { toast({ title: "Errore caricamento", variant: "destructive" }); }
-    finally { setIsUploadingAttachment(false); if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = ""; }
+      
+      const newAttachments = [...(selectedViewContract.attachments || []), { 
+        name: file.name, 
+        size: (file.size / 1024).toFixed(1) + " KB", 
+        url 
+      }];
+      
+      updateJob(selectedViewContract.id, { attachments: newAttachments });
+      toast({ title: "Allegato caricato", description: "Il file è stato aggiunto alla pratica." });
+    } catch (err) {
+      toast({ title: "Errore caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingAttachment(false);
+      if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
+    }
   };
 
   const handleRemoveDetailAttachment = async (index: number) => {
     if (!selectedViewContract || !selectedViewContract.attachments) return;
+    
     const attachment = selectedViewContract.attachments[index];
     const nextAttachments = selectedViewContract.attachments.filter((_, i) => i !== index);
+    
     try {
-      if (attachment.url && attachment.url.includes('firebasestorage')) await deleteFileFromStorage(storage, attachment.url);
+      if (attachment.url && attachment.url.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, attachment.url);
+      }
       updateJob(selectedViewContract.id, { attachments: nextAttachments });
       toast({ title: "Allegato rimosso" });
-    } catch (err) { toast({ title: "Errore rimozione", variant: "destructive" }); }
+    } catch (err) {
+      toast({ title: "Errore rimozione", variant: "destructive" });
+    }
   };
 
   const handleDuplicateItemInWizard = (idx: number) => {
@@ -887,16 +948,7 @@ function ContrattiContent() {
                       {newContractData.adjustmentType !== 'none' && (<div className="space-y-3"><Label className="text-[10px] font-black uppercase">Percentuale (%)</Label><Input type="number" value={newContractData.adjustmentPercentage || 0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-12 rounded-2xl text-xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}
                       <Separator /><div className="space-y-4"><div className="grid grid-cols-1 gap-4">
                         <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment || 0} onChange={e=>setNewContractData({...newContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
-                        <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>
-                          <SelectItem value="contanti">Contanti</SelectItem>
-                          <SelectItem value="assegno">Assegno</SelectItem>
-                          <SelectItem value="bonifico">Bonifico</SelectItem>
-                          <SelectItem value="woocommerce">Woocommerce</SelectItem>
-                          <SelectItem value="stripe">Stripe</SelectItem>
-                          <SelectItem value="ts_pay">TS Pay</SelectItem>
-                          <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
-                          <SelectItem value="incassato_consulente">Incassato Consulente</SelectItem>
-                        </Select></Select></div>
+                        <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="woocommerce">Woocommerce</SelectItem><SelectItem value="stripe">Stripe</SelectItem><SelectItem value="ts_pay">TS Pay</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem><SelectItem value="incassato_consulente">Incassato Consulente</SelectItem></Select></div>
                         {newContractData.paymentMethod === 'pagamento_rateale' && (
                           <div className="grid grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">N. Rate</Label><Select value={newContractData.installmentsCount?.toString()} onValueChange={v=>setNewContractData({...newContractData, installmentsCount: parseInt(v)})}>
@@ -1119,12 +1171,7 @@ function ContrattiContent() {
                           <Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
                           <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
                             <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
-                              <SelectItem value="assegno">Assegno</SelectItem>
-                              <SelectItem value="contanti">Contanti</SelectItem>
-                              <SelectItem value="carta">Carta di Credito</SelectItem>
-                            </SelectContent>
+                            <SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem></SelectContent>
                           </Select>
                         </div>
                         <div className="space-y-2">
