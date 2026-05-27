@@ -65,7 +65,8 @@ import {
   Wallet,
   Receipt,
   CalendarDays,
-  CreditCard
+  CreditCard,
+  CornerDownRight
 } from "lucide-react";
 import { 
   Table, 
@@ -82,7 +83,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser, useStorage } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { format, parseISO, isWithinInterval, startOfWeek, endOfWeek, addDays, isPast, startOfDay, endOfDay, addMonths } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfWeek, endOfWeek, addDays, isPast, startOfDay, endOfDay, addMonths, isValid } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
@@ -92,7 +93,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { ContractLineItem, OperationalChecklistItem, Contract, ChecklistTemplate, KanbanColumn, IntegrationEntry, ResolutionEntry, TraineeInfo, PaymentEntry, PaymentStatus, Installment } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -105,6 +105,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 const DEFAULT_COLUMNS: KanbanColumn[] = [
   { id: 'col-1', title: 'In Attesa', status: 'pending', order: 0 },
@@ -112,6 +113,10 @@ const DEFAULT_COLUMNS: KanbanColumn[] = [
   { id: 'col-3', title: 'Completate', status: 'completed', order: 2 },
   { id: 'col-4', title: 'Sospensioni', status: 'suspended', order: 3 },
 ];
+
+function isValidDate(d: any) {
+  return d instanceof Date && !isNaN(d.getTime());
+}
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -1223,7 +1228,13 @@ export default function OfficeTasksPage() {
                                 else { const next = JSON.parse(JSON.stringify(selectedViewContract!.items)); next[idx].status = v; updateJob(selectedViewContract!.id, { items: next }); }
                               }}>
                                 <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
-                                <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent></Select>
+                                <SelectContent>
+                                  <SelectItem value="pending">In attesa</SelectItem>
+                                  <SelectItem value="in_progress">In corso</SelectItem>
+                                  <SelectItem value="completed">Eseguito</SelectItem>
+                                  <SelectItem value="suspended">Sospeso</SelectItem>
+                                </SelectContent>
+                              </Select>
                             </div>
                             <div className="p-8 space-y-4">
                               <div className="flex gap-2 max-w-xl mb-4">
@@ -1724,9 +1735,99 @@ export default function OfficeTasksPage() {
                   </ScrollArea>
                 </TabsContent>
               </Tabs>
+              ) : (
+                <div className="flex-1 flex items-center justify-center bg-white"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>
+              )}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0">
               <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Template Checklist */}
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3">
+                <ListTodo className="h-8 w-8 text-primary" /> Seleziona Template
+              </DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
+              {checklistTemplates.map(tpl => (
+                <Card 
+                  key={tpl.id} 
+                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
+                  onClick={() => handleImportChecklistTemplate(tpl)}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
+                <Textarea placeholder="Indica il motivo..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-black">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Gestione Colonne Kanban */}
+        <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><Settings2 className="h-8 w-8 text-primary" /> Gestione Workflow</DialogTitle>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-slate-400">Colonne Attive</Label>
+                  <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => handleColumnAction('add')}><Plus className="h-3 w-3 mr-1" /> Aggiungi</Button>
+                </div>
+                <div className="space-y-2">
+                  {kanbanColumns.map((col, idx) => (
+                    <div key={col.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border group transition-all">
+                      <GripVertical className="h-4 w-4 text-slate-300" />
+                      <Input 
+                        value={col.title} 
+                        onChange={e => handleColumnAction('edit', { ...col, title: e.target.value })}
+                        className="h-8 text-xs font-bold uppercase bg-white border-none shadow-sm flex-1"
+                      />
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleColumnAction('moveUp', col)} disabled={idx === 0}><ChevronUp className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleColumnAction('moveDown', col)} disabled={idx === kanbanColumns.length - 1}><ChevronDown className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleColumnAction('delete', col)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button onClick={() => setIsColumnModalOpen(false)} className="font-black px-10 h-11">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1735,18 +1836,4 @@ export default function OfficeTasksPage() {
   );
 }
 
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
-}
-
-function handleConfirmSuspension() {
-  if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
-  const job = jobs.find(j => j.id === targetContractId);
-  if (!job || !job.items) return;
-  const nextItems = JSON.parse(JSON.stringify(job.items));
-  nextItems[targetItemIdx] = { ...nextItems[targetItemIdx], status: 'suspended', suspensionInfo: { reason: suspensionData.trim(), date: format(new Date(), 'dd-MM-yyyy HH:mm'), authorId: currentUserProfile.id } };
-  updateJob(targetContractId, { items: nextItems });
-  const client = clients.find(c => c.id === job.clientId);
-  addNotification({ title: "Sospensione Lavorazione", message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, type: 'suspension', metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, reason: suspensionData.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, consultantId: job.createdBy } });
-  setIsSuspensionModalOpen(false); setTargetContractId(null); setTargetItemIdx(null); setSuspensionReason(""); toast({ title: "Sospensione Segnalata" });
-}
+function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
