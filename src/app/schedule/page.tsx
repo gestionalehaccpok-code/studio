@@ -162,7 +162,7 @@ export default function ScadenzarioPage() {
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
-  const [searchGroup, setSearchGroup] = useState("");
+  const [searchGroup, setSearchGroup] = useState("all");
   const [searchTrainee, setSearchTrainee] = useState("");
   const [cityFilter, setCityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -373,10 +373,18 @@ export default function ScadenzarioPage() {
     return Array.from(new Set(catalogServices.filter(s => !['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(s.id)).map(s => s.category).filter(Boolean))).sort();
   }, [catalogServices, typeFilter]);
 
+  const availableGroups = useMemo(() => {
+    const groups = new Set<string>();
+    clients.forEach(c => {
+      if (c.groupName?.trim()) groups.add(c.groupName.trim());
+    });
+    return Array.from(groups).sort();
+  }, [clients]);
+
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
-      const matchesGroup = !searchGroup || item.clientGroupName.toLowerCase().includes(searchGroup.toLowerCase());
+      const matchesGroup = searchGroup === "all" || !searchGroup || item.clientGroupName === searchGroup;
       const matchesTrainee = !searchTrainee || (item.traineeName || "").toLowerCase().includes(searchTrainee.toLowerCase());
       const matchesCity = cityFilter === "all" || item.clientCity === cityFilter;
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
@@ -873,8 +881,8 @@ export default function ScadenzarioPage() {
 
             <Card className="shadow-sm border-none bg-white p-6">
               <div className="space-y-6">
-                {/* RIGA 1: CLIENTE, GRUPPO, CONSULENTE */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                {/* RIGA 1: CLIENTE, CORSISTA, GRUPPO, CONSULENTE */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Cliente</Label>
                     <div className="relative">
@@ -883,11 +891,21 @@ export default function ScadenzarioPage() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black ml-1">Gruppo / Holding Aziendale</Label>
+                    <Label className="text-[10px] uppercase font-black ml-1">Corsista</Label>
                     <div className="relative">
-                      <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                      <Input placeholder="Cerca gruppo..." value={searchGroup} onChange={e=>setSearchGroup(e.target.value)} className="h-10 pl-9 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                      <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input placeholder="Nome corsista..." value={searchTrainee} onChange={e=>setSearchTrainee(e.target.value)} className="h-10 pl-9 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
                     </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black ml-1">Gruppo / Holding Aziendale</Label>
+                    <Select value={searchGroup} onValueChange={setSearchGroup}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti i gruppi" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutti i gruppi</SelectItem>
+                        {availableGroups.map(g => (<SelectItem key={g} value={g}>{g}</SelectItem>))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Consulente</Label>
@@ -956,7 +974,7 @@ export default function ScadenzarioPage() {
                     </div>
                   </div>
                   <div className="flex justify-end h-10">
-                    <Button variant="ghost" onClick={() => { setSearchClient(""); setSearchGroup(""); setCityFilter("all"); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); setDateFrom(""); setDateTo(""); }} className="h-full uppercase font-black text-[10px] gap-2 px-6">
+                    <Button variant="ghost" onClick={() => { setSearchClient(""); setSearchTrainee(""); setSearchGroup("all"); setCityFilter("all"); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); setDateFrom(""); setDateTo(""); }} className="h-full uppercase font-black text-[10px] gap-2 px-6">
                       <X className="h-3 w-3" /> Reset Filtri
                     </Button>
                   </div>
@@ -1093,7 +1111,7 @@ export default function ScadenzarioPage() {
                           <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold h-11 px-6 border-blue-200 text-blue-600 bg-blue-50/30 gap-2 shrink-0"><Beaker className="h-4 w-4" /> Campionamento Tecnico</Button>
                           <div className="relative flex-1">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Cerca prestazione standard..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                            <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-medium" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
                           </div>
                         </div>
                         {selectedWizardCategory !== 'all' && (
