@@ -283,8 +283,6 @@ export default function ScadenzarioPage() {
     return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
   }, [currentUserProfile]);
 
-  const isSuperadmin = currentUserProfile?.role === 'superadmin';
-
   // Set of uniqueIds present in any active work plan
   const plannedItemIdsSet = useMemo(() => {
     const set = new Set<string>();
@@ -329,6 +327,15 @@ export default function ScadenzarioPage() {
           });
           const consultant = users.find(u => u.id === consultantId);
           const service = catalogServices.find(s => s.id === item.serviceId);
+          const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
+          
+          let itemCategory = service?.category || "Altro";
+          if (isSampling) {
+            if (item.serviceId === 'TAMPONI') itemCategory = "Tamponi";
+            else if (item.serviceId === 'ACQUA') itemCategory = "Acqua";
+            else if (item.serviceId === 'ALIMENTI') itemCategory = "Alimenti";
+          }
+
           const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
 
           const uniqueId = `${job.id}-${index}`;
@@ -347,8 +354,8 @@ export default function ScadenzarioPage() {
             consultantName: consultant?.name || "Non assegnato",
             serviceName: item.name, 
             serviceId: item.serviceId,
-            category: service?.category || "Altro",
-            subcategory: service?.subcategory || "Altra",
+            category: itemCategory,
+            subcategory: item.subcategory || service?.subcategory || "Altra",
             deadline: item.plannedDeadline, 
             status: item.status || 'pending',
             createdBy: job.createdBy,
@@ -1013,7 +1020,7 @@ export default function ScadenzarioPage() {
                         <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
                         <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
                         <TableCell className="text-right pr-6">
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-1.5">
                             {item.status === 'pending' && (<Button variant="ghost" size="icon" className="h-8 w-8 text-purple-600 hover:bg-purple-50" onClick={() => setItemToPlan(item)} title="Pianifica Intervento"><CalendarPlus className="h-4 w-4" /></Button>)}
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci"><Settings2 className="h-4 w-4" /></Button>
                             {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Rettifica"><FileEdit className="h-4 w-4" /></Button>}
