@@ -120,6 +120,31 @@ function isValidDate(d: any) {
   return d instanceof Date && !isNaN(d.getTime());
 }
 
+const calculateTotalLordoForContract = (contract: Contract) => {
+  const items = contract.items || [];
+  const adjType = contract.adjustmentType || 'none';
+  const adjPerc = contract.adjustmentPercentage || 0;
+  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+  let totalTaxable = 0;
+  let totalVat = 0;
+
+  items.forEach(item => {
+    const billableCount = (item.trainees && item.trainees.length > 0) 
+      ? item.trainees.filter(t => !t.isFree).length 
+      : (item.qty || 1);
+    
+    const itemBase = item.price * billableCount;
+    const itemAdjustedTaxable = itemBase * adjFactor;
+    const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+    totalTaxable += itemAdjustedTaxable;
+    totalVat += itemVat;
+  });
+
+  return totalTaxable + totalVat;
+};
+
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
@@ -175,7 +200,7 @@ export default function OfficeTasksPage() {
   const [newIntegrationFiles, setNewIntegrationFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
   const [isUploadingIntegration, setIsUploadingIntegration] = useState(false);
 
-  // Refs per l'upload file (Indispensabili per evitare ReferenceError)
+  // Refs per l'upload file
   const integrationFileInputRef = useRef<HTMLInputElement>(null);
   const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -304,6 +329,17 @@ export default function OfficeTasksPage() {
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
 
+  const paymentStats = useMemo(() => {
+    if (!selectedViewContract) return { total: 0, paid: 0, residual: 0 };
+    const total = calculateTotalLordoForContract(selectedViewContract);
+    const initial = selectedViewContract.initialPayment || 0;
+    const directPayments = (selectedViewContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
+    const installmentsPaid = (selectedViewContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+    const paid = initial + directPayments + installmentsPaid;
+    const residual = Math.max(0, total - paid);
+    return { total, paid, residual };
+  }, [selectedViewContract]);
+
   useEffect(() => {
     if (selectedViewContract) {
       setDetailOfficeNotes(selectedViewContract.officeNotes || "");
@@ -317,31 +353,6 @@ export default function OfficeTasksPage() {
         ? prev.filter(id => id !== columnId) 
         : [...prev, columnId]
     );
-  };
-
-  const calculateTotalLordoForContract = (contract: Contract) => {
-    const items = contract.items || [];
-    const adjType = contract.adjustmentType || 'none';
-    const adjPerc = contract.adjustmentPercentage || 0;
-    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
-
-    let totalTaxable = 0;
-    let totalVat = 0;
-
-    items.forEach(item => {
-      const billableCount = (item.trainees && item.trainees.length > 0) 
-        ? item.trainees.filter(t => !t.isFree).length 
-        : (item.qty || 1);
-      
-      const itemBase = item.price * billableCount;
-      const itemAdjustedTaxable = itemBase * adjFactor;
-      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
-
-      totalTaxable += itemAdjustedTaxable;
-      totalVat += itemVat;
-    });
-
-    return totalTaxable + totalVat;
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
@@ -692,7 +703,7 @@ export default function OfficeTasksPage() {
     
     const totalPaid = (selectedViewContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedViewContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => i.amount + iAcc, 0);
+                      (selectedViewContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedViewContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1547,7 +1558,7 @@ export default function OfficeTasksPage() {
                                     <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
                                   </div>
                                   {isAdminOrOffice && (
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePaymentEntry(p.id)}>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity rounded-lg" onClick={() => handleRemovePaymentEntry(p.id)}>
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
                                   )}
@@ -1662,15 +1673,14 @@ export default function OfficeTasksPage() {
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
                                   <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
                                 {selectedViewContract?.items?.map((item: ContractLineItem, idx: number) => {
-                                  const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
                                   const billableQty = item.trainees && item.trainees.length > 0 
                                     ? item.trainees.filter(t => !t.isFree).length 
                                     : item.qty;
@@ -1683,11 +1693,10 @@ export default function OfficeTasksPage() {
                                     <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                       <TableCell className="py-4">
                                         <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
-                                        <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
+                                      <TableCell className="text-center font-bold text-xs">{item.taxRate ?? 22}%</TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-center font-bold text-xs">{item.taxRate ?? 22}%</TableCell>
                                       <TableCell className="text-right font-black text-primary text-xs pr-6">€{rigaTaxable.toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
@@ -1712,7 +1721,7 @@ export default function OfficeTasksPage() {
                           </div>
                           <div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                              <span>Totale Servizi (Imponibile)</span>
+                              <span>Imponibile Lordo</span>
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
@@ -1750,7 +1759,7 @@ export default function OfficeTasksPage() {
 
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
                           <div className="flex-1 text-center">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 mx-auto object-contain" />}
                           </div>
                           <div className="flex-1 text-right">
