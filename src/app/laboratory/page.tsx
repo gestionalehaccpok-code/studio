@@ -981,7 +981,7 @@ export default function LaboratoryPage() {
 
         {/* Modal Elenco Verbali da Statistiche */}
         <Dialog open={isStatsReportsModalOpen} onOpenChange={setIsStatsReportsModalOpen}>
-          <DialogContent className="sm:max-w-[700px] h-auto max-h-[85vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
+          <DialogContent className="sm:max-w-[700px] h-[80vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
