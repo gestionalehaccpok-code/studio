@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -574,6 +575,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       setLastAcquiredContractId(uniqueId);
       setIsPostAcquisitionModalOpen(true);
     }
+
+    // Aggiornamento stato scadenze a "in lavorazione"
+    const selMovements = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
+    const jobUpdates: Record<string, number[]> = {};
+    selMovements.forEach(m => {
+      if (!jobUpdates[m.jobId]) jobUpdates[m.jobId] = [];
+      jobUpdates[m.jobId].push(m.itemIndex);
+    });
+    Object.entries(jobUpdates).forEach(([jobId, indices]) => {
+      const originalJob = jobs.find(j => j.id === jobId);
+      if (originalJob && originalJob.items) {
+        const nextItems = [...originalJob.items];
+        indices.forEach(idx => {
+          if (nextItems[idx]) nextItems[idx] = { ...nextItems[idx], status: 'in_progress' };
+        });
+        updateJob(jobId, { items: nextItems });
+      }
+    });
+
     setIsContractWizardOpen(false);
     setSelectedMovementIds([]);
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
@@ -596,6 +616,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (mailSettings?.enabled && selectedClient.email) {
       sendDocumentNotificationEmail(mailSettings, selectedClient.email, reportId, 'verbale', selectedClient.name || "Cliente", window.location.origin).catch(e => console.error(e));
     }
+
+    // Aggiornamento stato scadenze a "in lavorazione"
+    const selMovements = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
+    const jobUpdates: Record<string, number[]> = {};
+    selMovements.forEach(m => {
+      if (!jobUpdates[m.jobId]) jobUpdates[m.jobId] = [];
+      jobUpdates[m.jobId].push(m.itemIndex);
+    });
+    Object.entries(jobUpdates).forEach(([jobId, indices]) => {
+      const originalJob = jobs.find(j => j.id === jobId);
+      if (originalJob && originalJob.items) {
+        const nextItems = [...originalJob.items];
+        indices.forEach(idx => {
+          if (nextItems[idx]) nextItems[idx] = { ...nextItems[idx], status: 'in_progress' };
+        });
+        updateJob(jobId, { items: nextItems });
+      }
+    });
+
     setIsReportWizardOpen(false);
     setSelectedMovementIds([]);
     toast({ title: "Verbale Finalizzato" });
@@ -881,7 +920,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                           <div className="space-y-1 flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] font-black text-primary uppercase tracking-widest">{formatDisplayDate(m.deadline)}</span>
-                              <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700")}>{m.status}</Badge>
+                              <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : m.status === 'in_progress' ? "bg-blue-50 text-blue-700" : "bg-orange-50 text-orange-700")}>{m.status.replace('_', ' ')}</Badge>
                               {m.isPlannedInWorkPlan && <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black h-4 px-1.5 gap-1"><ClipboardCheck className="h-2 w-2" /> Pianificato</Badge>}
                             </div>
                             <h4 className="font-black text-base uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
@@ -1258,15 +1297,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <ScrollArea className="h-full p-10">
                     <div className="max-w-5xl mx-auto space-y-12 pb-20">
                       <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
+                        <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.tamponi.map((t, i) => (
-                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-blue-200 text-blue-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Acqua</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.prelieviAcqua.map((w, i) => (
-                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-3 gap-4"><div><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div><Label className="text-[10px] font-black uppercase">Temp.</Label><Input type="number" step="0.1" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none text-blue-600 font-bold" /></div><div><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</Select></div><div className="grid grid-cols-3 gap-4"><div><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div><Label className="text-[10px] font-black uppercase">Temp.</Label><Input type="number" step="0.1" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none text-blue-600 font-bold" /></div><div><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
