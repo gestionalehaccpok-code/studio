@@ -1171,19 +1171,29 @@ export default function ScadenzarioPage() {
                             <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemId(item.id); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Importa Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemId(item.id); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI</Button></div></div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {item.trainees?.map((t, tIdx) => (
-                                <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group/t transition-all hover:ring-2 ring-primary/10">
-                                  <div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace}</p></div>
-                                  <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => startEditTrainee(item.id, t)}><Edit2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { const nextTrainees = item.trainees?.filter((_, ti)=>ti!==tIdx); handleUpdatePlannedItem(item.id, { trainees: nextTrainees }); }}><X className="h-4 w-4" /></Button></div>
+                                <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-2 border group/t transition-all hover:ring-2 ring-primary/10">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                    <div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => startEditTrainee(item.id, t)}><Edit2 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => { const nextTrainees = item.trainees?.filter((_, ti)=>ti!==tIdx); handleUpdatePlannedItem(item.id, { trainees: nextTrainees }); }}><X className="h-4 w-4" /></Button></div>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-2 text-[8px] font-bold text-slate-500 uppercase">
+                                    <span>Mansione: {t.jobRole || '—'}</span>
+                                    <span>Nato: {t.birthPlace || '—'} ({t.birthDate || '—'})</span>
+                                    <span className="col-span-2 truncate">Contatti: {t.email || t.phone || '—'}</span>
+                                  </div>
                                 </div>
                               ))}
                             </div>
                             <div className="p-6 rounded-3xl border border-dashed space-y-4 bg-slate-50/50">
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo di Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data di Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
                                 <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                 <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                               </div>
-                              <Button variant="outline" className="w-full h-10 font-bold gap-2" onClick={() => handleAddOrUpdateTrainee(item.id)}><Plus className="h-4 w-4" /> Aggiungi Corsista</Button>
+                              <Button variant="outline" className="w-full h-10 font-black uppercase text-[10px] gap-2" onClick={() => handleAddOrUpdateTrainee(item.id)}>{editingTraineeId?.itemId === item.id ? "Salva Modifica" : "Aggiungi Corsista"}</Button>
                             </div>
                           </div>
                         )}
