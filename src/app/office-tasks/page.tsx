@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -175,6 +174,10 @@ export default function OfficeTasksPage() {
   const [newIntegrationMessage, setNewIntegrationMessage] = useState("");
   const [newIntegrationFiles, setNewIntegrationFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
   const [isUploadingIntegration, setIsUploadingIntegration] = useState(false);
+
+  // Refs per l'upload file (Indispensabili per evitare ReferenceError)
+  const integrationFileInputRef = useRef<HTMLInputElement>(null);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   const kanbanColumns = useMemo(() => {
     return (companySettings.kanbanColumns || DEFAULT_COLUMNS).sort((a, b) => a.order - b.order);
@@ -1165,7 +1168,7 @@ export default function OfficeTasksPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Dettaglio Pratica Contrattuale Unificata</DialogDescription>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Dettaglio Pratica Contrattuale</DialogDescription>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -1392,8 +1395,7 @@ export default function OfficeTasksPage() {
                             {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
                               <div className="space-y-3 mt-6 pt-6 border-t border-dashed">
                                 <p className="text-[9px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2">
-                                  <ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni
-                                </p>
+                                  <ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni</p>
                                 {selectedViewContract.resolutions.map((res: ResolutionEntry) => (
                                   <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2 group/res">
                                     <div className="flex justify-between items-center">
