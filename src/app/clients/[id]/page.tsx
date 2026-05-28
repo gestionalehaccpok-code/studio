@@ -68,7 +68,9 @@ import {
   CornerDownRight,
   Percent,
   ListTodo,
-  Sparkles
+  Sparkles,
+  Send,
+  LayoutGrid
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -226,20 +228,21 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 2)), 'yyyy-MM-dd'));
   
-  // Deadline Detail Modal
+  // Detail Modal
   const [detailDeadlineId, setDetailDeadlineId] = useState<string | null>(null);
 
-  // Management Modal State
-  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
-  const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
-  const [newStatus, setNewStatus] = useState<string>("");
-  const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
-  const [editDeadline, setEditDeadline] = useState("");
-  const [editPrice, setEditPrice] = useState("");
-  const [editDuration, setEditDuration] = useState("12");
-  const [editNotes, setEditNotes] = useState("");
-  const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
-  const [syncFuture, setSyncFuture] = useState(true);
+  // Add to Plan Selection State
+  const [itemToPlan, setItemToPlan] = useState<any>(null);
+
+  // Rectification Modal State
+  const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
+  const [rectifyReason, setRectifyReason] = useState("");
+  const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
+  const [isSendingRectify, setIsSendingRectify] = useState(false);
+
+  // Post Acquisition State
+  const [isPostAcquisitionModalOpen, setIsPostAcquisitionModalOpen] = useState(false);
+  const [lastAcquiredContractId, setLastAcquiredContractId] = useState<string | null>(null);
 
   // Wizard Contract State
   const [wizardContractData, setWizardContractData] = useState<Partial<Contract>>({
@@ -261,6 +264,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     officeNotes: ""
   });
 
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
+
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemIdx: number, traineeId: string } | null>(null);
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
@@ -277,6 +284,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [isSendingMail, setIsSendingMail] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
 
   // Report Wizard State
   const [reportDate, setReportDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
@@ -308,6 +317,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           uniqueId: `${job.id}-${index}`,
           jobId: job.id, 
           itemIndex: index,
+          clientId: id,
           clientName: selectedClient.name,
           serviceName: item.name, 
           deadline: item.plannedDeadline, 
@@ -319,12 +329,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           suggestedPoint: item.suggestedPoint || "",
           serviceId: item.serviceId,
           isSampling,
-          taxRate: item.taxRate || 22
+          taxRate: item.taxRate || 22,
+          isPlannedInWorkPlan: workPlans.some(p => p.status !== 'completed' && p.itemIds?.includes(`${job.id}-${index}`))
         });
       });
     });
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, selectedClient, upcomingFrom, upcomingTo, isMounted, id]);
+  }, [jobs, selectedClient, upcomingFrom, upcomingTo, isMounted, id, workPlans]);
 
   const selectedMovements = useMemo(() => 
     clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId)),
@@ -382,12 +393,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const handleStartContractWizard = () => {
     if (!selectedClient) return;
-    const selectedMovements = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
+    const sel = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
     
     setWizardContractData({
       ...wizardContractData,
       clientId: selectedClient.id,
-      items: selectedMovements.map(m => ({ 
+      items: sel.map(m => ({ 
         serviceId: m.serviceId,
         name: m.serviceName,
         qty: 1,
@@ -399,92 +410,36 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         operationalChecklist: []
       }))
     });
-    setWizardStep(3);
+    setWizardStep(1);
     setIsContractWizardOpen(true);
   };
 
   const handleStartReportWizard = () => {
     if (!selectedClient) return;
-    const selectedMovements = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
-
+    const sel = clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId));
     const initialInspectionData: InspectionData = { tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] };
     
-    selectedMovements.forEach(m => {
+    sel.forEach(m => {
       const aId = (m as any).analysisId || "";
       let aName = (m as any).analysisName || m.serviceName;
-
       if (m.serviceId === 'TAMPONI') {
         const found = inspectionSettings.tamponi.find(opt => opt.id === aId);
         if (found) aName = found.name;
-        initialInspectionData.tamponi.push({ id: `T-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
+        initialInspectionData.tamponi.push({ id: `T-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), description: "", pointDescription: m.suggestedPoint || "" });
       } else if (m.serviceId === 'ACQUA') {
         const found = inspectionSettings.acqua.find(opt => opt.id === aId);
         if (found) aName = found.name;
-        initialInspectionData.prelieviAcqua.push({ id: `W-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", temperature: "", description: "", pointDescription: m.suggestedPoint || "" });
+        initialInspectionData.prelieviAcqua.push({ id: `W-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: m.suggestedPoint || "" });
       } else if (m.serviceId === 'ALIMENTI') {
         const found = inspectionSettings.alimenti.find(opt => opt.id === aId);
         if (found) aName = found.name;
-        initialInspectionData.prelieviAlimenti.push({ id: `A-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
+        initialInspectionData.prelieviAlimenti.push({ id: `A-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), description: "", pointDescription: m.suggestedPoint || "" });
       }
     });
 
     setInspectionData(initialInspectionData);
     setReportStep(1);
     setIsReportWizardOpen(true);
-  };
-
-  const handleSaveManagement = () => {
-    if (!selectedManageItem || !currentUserProfile) return;
-    const job = jobs.find(j => j.id === selectedManageItem.jobId);
-    if (!job || !job.items) return;
-
-    let nextItems = JSON.parse(JSON.stringify(job.items));
-    const itemIdx = selectedManageItem.itemIndex;
-    const currentItem = nextItems[itemIdx];
-    
-    const traineeId = currentItem.trainees?.[0]?.id;
-    const serviceId = currentItem.serviceId;
-    const currentDeadlineStr = currentItem.plannedDeadline;
-
-    if (newStatus === 'not_renewed') {
-      if (!nonRenewalReason.trim()) return;
-      currentItem.status = 'not_renewed';
-      currentItem.nonRenewalReason = nonRenewalReason.trim();
-      nextItems = nextItems.filter((it: any, idx: number) => {
-        if (idx === itemIdx) return true;
-        const isSameService = it.serviceId === serviceId;
-        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId);
-        const isFuture = it.plannedDeadline > currentDeadlineStr;
-        return !(isSameService && isSameTrainee && isFuture && it.status === 'pending');
-      });
-    } else {
-      currentItem.status = newStatus as any;
-    }
-
-    currentItem.assignmentNotes = editNotes;
-    currentItem.suggestedPoint = editSuggestedPoint;
-    currentItem.duration = parseInt(editDuration) || 12;
-
-    if (isAdminOrOffice) {
-      currentItem.plannedDeadline = editDeadline;
-      currentItem.price = parseFloat(editPrice) || 0;
-      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
-        const duration = parseInt(editDuration) || 12;
-        const newBaseDate = parseISO(editDeadline);
-        let occurrenceCount = 1;
-        for (let i = 0; i < nextItems.length; i++) {
-          if (i <= itemIdx) continue;
-          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
-            nextItems[i] = { ...nextItems[i], plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), suggestedPoint: editSuggestedPoint, duration: duration };
-            occurrenceCount++;
-          }
-        }
-      }
-    }
-    
-    updateJob(job.id, { items: nextItems });
-    setIsManageModalOpen(false);
-    toast({ title: "Scadenza Aggiornata" });
   };
 
   const handleFinalizeContract = async (status: 'active' | 'draft' = 'active') => {
@@ -512,9 +467,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     addJob(JSON.parse(JSON.stringify(newContract)));
     if (status === 'active') {
       addNotification({ title: "Nuovo Contratto Acquisito", message: `Nuova pratica ${newContract.id} per ${selectedClient.name}.`, type: 'system', metadata: { contractId: newContract.id, clientName: selectedClient.name } });
-      if (mailSettings?.enabled && selectedClient.email) {
-        sendDocumentNotificationEmail(mailSettings, selectedClient.email, newContract.id, 'contratto', selectedClient.name || "Cliente", window.location.origin).catch(e => console.error(e));
-      }
+      setLastAcquiredContractId(uniqueId);
+      setIsPostAcquisitionModalOpen(true);
     }
     setIsContractWizardOpen(false);
     setSelectedMovementIds([]);
@@ -543,9 +497,111 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     toast({ title: "Verbale Finalizzato" });
   };
 
+  const handleAddToPlan = (planId: string) => {
+    if (!itemToPlan) return;
+    const plan = workPlans.find(p => p.id === planId);
+    if (!plan) return;
+    const currentIds = plan.itemIds || [];
+    if (currentIds.includes(itemToPlan.uniqueId)) {
+      toast({ title: "Già presente", description: "Questa scadenza è già inserita nel piano selezionato.", variant: "destructive" });
+      return;
+    }
+    updateWorkPlan(planId, { itemIds: [...currentIds, itemToPlan.uniqueId] });
+    setItemToPlan(null);
+    toast({ title: "Scadenza Aggiunta", description: `Inserita nel piano: ${plan.title}` });
+  };
+
+  const handleSendRectification = async () => {
+    if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
+    setIsSendingRectify(true);
+    try {
+      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${targetRectifyItem.deadline}\n\nMotivazione: ${rectifyReason.trim()}`;
+      addNotification({ title: "Richiesta Rettifica Scadenza", message: msgText, type: 'rectification', metadata: { contractId: targetRectifyItem.jobId, clientId: targetRectifyItem.clientId, clientName: targetRectifyItem.clientName, serviceName: targetRectifyItem.serviceName, deadline: targetRectifyItem.deadline, reason: rectifyReason.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name } });
+      setIsRectifyModalOpen(false); setRectifyReason(""); setTargetRectifyItem(null);
+      toast({ title: "Richiesta Inviata" });
+    } catch (err) { toast({ title: "Errore Invio", variant: "destructive" }); }
+    finally { setIsSendingRectify(false); }
+  };
+
+  const handleAddOrUpdateTrainee = (itemIdx: number) => {
+    if (!traineeForm.name) return;
+    const nextItems = [...(wizardContractData.items || [])];
+    let nextTrainees = nextItems[itemIdx].trainees || [];
+    if (editingTraineeId && editingTraineeId.itemIdx === itemIdx) {
+      nextTrainees = nextTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
+      setEditingTraineeId(null);
+    } else {
+      nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
+    }
+    nextItems[itemIdx].trainees = nextTrainees;
+    nextItems[itemIdx].qty = nextTrainees.length;
+    setWizardContractData({ ...wizardContractData, items: nextItems });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
+  };
+
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || targetTraineeItemIdx === null) return;
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ title: "Dati Estratti con AI" });
+        }
+      } catch (err) { toast({ title: "Errore Scansione", variant: "destructive" }); }
+      finally { setIsScanningTrainees(false); if(traineeFileInputRef.current) traineeFileInputRef.current.value=""; }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const imported = data.map((row: any) => ({
+        id: `TRN-XLS-${Date.now()}-${Math.random()}`,
+        name: String(row['Nominativo'] || row['Nome'] || ""),
+        jobRole: String(row['Mansione'] || ""),
+        birthPlace: String(row['Luogo di Nascita'] || ""),
+        birthDate: row['Data di Nascita'] instanceof Date ? format(row['Data di Nascita'], 'yyyy-MM-dd') : String(row['Data di Nascita'] || ""),
+        email: String(row['Email'] || ""),
+        phone: String(row['Telefono'] || ""),
+        isFree: false, trainingType: 'nuova'
+      })).filter(t => t.name);
+
+      if (imported.length > 0) {
+        const nextItems = [...(wizardContractData.items || [])];
+        nextItems[itemIdx].trainees = [...(nextItems[itemIdx].trainees || []), ...imported];
+        nextItems[itemIdx].qty = nextItems[itemIdx].trainees.length;
+        setWizardContractData({ ...wizardContractData, items: nextItems });
+        toast({ title: "Importazione Completata", description: `Caricati ${imported.length} corsisti.` });
+      }
+    };
+    reader.readAsBinaryString(file);
+    if(traineeExcelInputRef.current) traineeExcelInputRef.current.value="";
+  };
+
   const currentDetailItem = useMemo(() => {
     return clientScheduledMovements.find(m => m.uniqueId === detailDeadlineId);
   }, [clientScheduledMovements, detailDeadlineId]);
+
+  const activePlans = useMemo(() => workPlans.filter(p => p.status !== 'completed' && p.createdBy === currentUserProfile?.id), [workPlans, currentUserProfile]);
 
   if (!isMounted || !selectedClient) return null;
 
@@ -572,7 +628,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <TabsTrigger value="scadenzario" className="rounded-lg gap-2 font-bold px-6">Scadenzario</TabsTrigger>
             <TabsTrigger value="contratti" className="rounded-lg gap-2 font-bold px-6">Contratti</TabsTrigger>
             <TabsTrigger value="verbali" className="rounded-lg gap-2 font-bold px-6">Verbali Ispezione</TabsTrigger>
-            <TabsTrigger value="organigramma" className="rounded-lg gap-2 font-bold px-6">Organigramma</TabsTrigger>
             <TabsTrigger value="documenti" className="rounded-lg gap-2 font-bold px-6">Documenti</TabsTrigger>
           </TabsList>
 
@@ -594,46 +649,42 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-4">
               {clientScheduledMovements.map(m => (
-                <Card key={m.uniqueId} className={cn("rounded-[2rem] border-2 transition-all group relative overflow-hidden", selectedMovementIds.includes(m.uniqueId) ? "border-primary bg-primary/5 ring-4 ring-primary/5" : "border-transparent bg-white shadow-md")}>
+                <Card key={m.uniqueId} className={cn("rounded-[2rem] border-2 transition-all group relative overflow-hidden w-full", selectedMovementIds.includes(m.uniqueId) ? "border-primary bg-primary/5 ring-4 ring-primary/5" : "border-transparent bg-white shadow-md")}>
                   <div className={cn("absolute top-0 left-0 w-1.5 h-full", m.status === 'completed' ? "bg-green-500" : "bg-primary")} />
-                  <CardContent className="p-6 space-y-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-black text-primary uppercase tracking-widest">{m.deadline}</span>
-                          <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700")}>{m.status}</Badge>
-                        </div>
-                        <h4 className="font-black text-sm uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
-                        <p className="font-black text-primary text-base">€{m.price.toLocaleString('it-IT')}</p>
-                      </div>
-                      <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={v=>setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id=>id!==m.uniqueId))} className="h-6 w-6 rounded-lg border-2 border-slate-200 data-[state=checked]:border-primary" />
-                    </div>
-
-                    {m.trainees && m.trainees.length > 0 && (
-                      <div className="bg-slate-50/50 p-3 rounded-2xl border border-slate-100 flex items-center gap-3">
-                        <div className="p-2 bg-white rounded-lg border text-primary"><Users className="h-4 w-4" /></div>
-                        <div className="min-w-0">
-                          <p className="text-[9px] font-black uppercase text-slate-400">Corsista</p>
-                          <p className="text-xs font-black text-slate-700 truncate uppercase">{m.trainees[0].name}</p>
+                  <CardContent className="p-6">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                      <div className="flex items-center gap-6 flex-1 min-w-0">
+                        <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={v=>setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id=>id!==m.uniqueId))} className="h-6 w-6 rounded-lg border-2 border-slate-200 data-[state=checked]:border-primary shrink-0" />
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black text-primary uppercase tracking-widest">{m.deadline}</span>
+                            <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700")}>{m.status}</Badge>
+                            {m.isPlannedInWorkPlan && <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black h-4 px-1.5 gap-1"><ClipboardCheck className="h-2 w-2" /> Pianificato</Badge>}
+                          </div>
+                          <h4 className="font-black text-base uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
+                          {m.traineeName && <p className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista: {m.traineeName}</p>}
                         </div>
                       </div>
-                    )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-50">
-                      <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-primary gap-1.5 p-0" onClick={()=>setDetailDeadlineId(m.uniqueId)}>
-                        <Info className="h-3.5 w-3.5" /> Dettagli
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary rounded-lg" onClick={()=>{setSelectedManageItem(m); setNewStatus(m.status); setEditDeadline(m.deadline); setEditPrice(m.price.toString()); setEditDuration("12"); setIsManageModalOpen(true);}}>
-                        <Settings2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center gap-8 shrink-0">
+                        <div className="text-right">
+                          <p className="text-[9px] font-black uppercase text-slate-400">Importo</p>
+                          <p className="font-black text-primary text-xl">€{m.price.toLocaleString('it-IT')}</p>
+                        </div>
+                        <div className="flex items-center gap-2 border-l pl-8">
+                          <Button variant="ghost" size="icon" className="h-10 w-10 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>setDetailDeadlineId(m.uniqueId)} title="Dettagli Anagrafici"><Info className="h-5 w-5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-10 w-10 text-purple-600 hover:bg-purple-50 rounded-xl" onClick={()=>setItemToPlan(m)} title="Aggiungi al Piano"><CalendarPlus className="h-5 w-5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600 hover:bg-amber-50 rounded-xl" onClick={()=>{setTargetRectifyItem(m); setIsRectifyModalOpen(true);}} title="Richiedi Rettifica"><FileEdit className="h-5 w-5" /></Button>
+                        </div>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
               ))}
               {clientScheduledMovements.length === 0 && (
-                <div className="col-span-full py-20 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
+                <div className="col-span-full py-24 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
                   <CalendarRange className="h-12 w-12 mx-auto text-slate-200 mb-4" />
                   <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessuna scadenza pianificata nel periodo</p>
                 </div>
@@ -740,7 +791,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {/* Wizard Crea Contratto */}
         <Dialog open={isContractWizardOpen} onOpenChange={v=>!v && setIsContractWizardOpen(false)}>
-          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -751,10 +802,70 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
-              {wizardStep === 3 && (
-                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-6 pb-12">{(wizardContractData.items || []).map((item, idx) => (
-                  <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-6 relative overflow-hidden"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8"><div className="flex-1 min-w-0"><p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p><Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate}%</Badge></div><div className="flex items-center gap-8 shrink-0"><div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><Input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setWizardContractData({...wizardContractData, items:next});}} /></div><div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setWizardContractData({...wizardContractData, items:next});}} /></div><div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive rounded-xl" onClick={()=>setWizardContractData({...wizardContractData, items:wizardContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div></div></div></Card>
-                ))}</div></ScrollArea>
+              {wizardStep === 1 && (
+                 <div className="flex h-full overflow-hidden flex-col bg-white">
+                    <div className="p-6 border-b space-y-4">
+                      <div className="flex flex-wrap gap-2 items-center">
+                        <Badge variant="outline" className="text-[10px] font-black uppercase text-slate-400 mr-2">Sottocategorie:</Badge>
+                        <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-xl">Tutte</Button>
+                        {selectedWizardCategory !== 'all' && catalogCategories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                          <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-xl">{sub}</Button>
+                        ))}
+                      </div>
+                      <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca prestazione aggiuntiva..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div>
+                    </div>
+                    <div className="flex-1 flex overflow-hidden">
+                      <div className="w-72 border-r p-6 space-y-4 shrink-0">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie</Label>
+                        <ScrollArea className="h-full"><div className="space-y-1 pr-4"><Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}>Tutte le categorie</Button>{catalogCategories.map(cat => (<Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}>{cat.name}</Button>))}</div></ScrollArea>
+                      </div>
+                      <ScrollArea className="flex-1 p-8 bg-slate-50/30">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (<Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all rounded-3xl", (wizardContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
+                          const items = wizardContractData.items || [];
+                          if (items.some(i=>i.serviceId===service.id)) setWizardContractData({...wizardContractData, items: items.filter(i=>i.serviceId!==service.id)});
+                          else {
+                            const checklist = service.defaultChecklistId ? checklistTemplates.find(t => t.id === service.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+                            setWizardContractData({...wizardContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', trainingType: 'nuova', operationalChecklist: checklist, trainees: [] }]});
+                          }
+                        }}><div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>{(wizardContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <Plus className="h-4 w-4 text-slate-300" />}</div></Card>))}</div>
+                      </ScrollArea>
+                    </div>
+                 </div>
+              )}
+              {wizardStep === 2 && (
+                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-6 pb-12">{(wizardContractData.items || []).map((item, idx) => {
+                  const isFormazione = item.name.toLowerCase().includes('corso');
+                  return (
+                    <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-6 relative overflow-hidden group">
+                      <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-black uppercase text-base text-slate-800 mb-1">{item.name}</p>
+                          <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate || 22}%</Badge>
+                          <RadioGroup value={item.trainingType || 'nuova'} onValueChange={(v:any)=>{const next=[...(wizardContractData.items||[])]; next[idx].trainingType=v; setWizardContractData({...wizardContractData, items:next});}} className="flex gap-4 mt-3"><div className="flex items-center space-x-2"><RadioGroupItem value="nuova" id={`new-${idx}`} /><Label htmlFor={`new-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Nuovo</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="rinnovo" id={`renew-${idx}`} /><Label htmlFor={`renew-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Rinnovo</Label></div></RadioGroup>
+                        </div>
+                        <div className="flex items-center gap-8 shrink-0">
+                          <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setWizardContractData({...wizardContractData, items:next});}} /></div>
+                          <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setWizardContractData({...wizardContractData, items:next});}} /></div>
+                          <div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>{const n=[...(wizardContractData.items||[])]; const dupe=JSON.parse(JSON.stringify(n[idx])); n.splice(idx+1,0,dupe); setWizardContractData({...wizardContractData, items:n});}}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setWizardContractData({...wizardContractData, items:wizardContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div>
+                        </div>
+                      </div>
+                      {isFormazione && (
+                        <div className="pt-6 border-t border-dashed space-y-6">
+                          <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={()=>{setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click();}}><FileSpreadsheet className="h-3 w-3" /> Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={()=>{setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click();}} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan</Button></div></div>
+                          <div className="p-6 rounded-3xl border border-dashed bg-slate-50/50 space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                              <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                              <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                            </div>
+                            <Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={()=>handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx===idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button>
+                          </div>
+                          {item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (<div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t transition-all"><div className="min-w-0 pr-2"><div className="flex items-center gap-2"><p className="text-xs font-black uppercase truncate">{t.name}</p>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={()=>{const n=[...(wizardContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setWizardContractData({...wizardContractData, items:n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div>)}
+                        </div>
+                      )}
+                    </Card>
+                  );})}</div></ScrollArea>
               )}
               {wizardStep === 4 && (
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati Lavorazione</h3><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6"><div className="space-y-3"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label><Textarea placeholder="Istruzioni operative..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium" value={wizardContractData.officeNotes || ""} onChange={e=>setWizardContractData({...wizardContractData, officeNotes:e.target.value})} /></div><Separator /><div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label><Button variant="outline" size="sm" className="rounded-xl font-bold gap-2 h-9 border-primary text-primary" onClick={()=>attachmentInputRef.current?.click()} disabled={isUploadingAttachment}>{isUploadingAttachment ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Carica File</Button></div><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{wizardContractData.attachments?.map((file, i) => (<div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group"><div className="flex items-center gap-3"><div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setWizardContractData({...wizardContractData, attachments:wizardContractData.attachments?.filter((_,idx)=>idx!==i)})}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div></Card></div><input type="file" className="hidden" ref={attachmentInputRef} onChange={async (e)=>{const file=e.target.files?.[0]; if(!file)return; setIsUploadingAttachment(true); try { const path=`attachments/wizard/${Date.now()}_${file.name}`; const url=await uploadFileToStorage(storage,file,path); setWizardContractData(prev=>({...prev, attachments:[...(prev.attachments||[]),{name:file.name,size:(file.size/1024).toFixed(1)+" KB",url}]})); toast({title:"Allegato caricato"}); } catch(err){toast({title:"Errore caricamento",variant:"destructive"});} finally {setIsUploadingAttachment(false); if(e.target) e.target.value="";} }} /></ScrollArea>
@@ -778,31 +889,56 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Scadenza */}
-        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Settings2 className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black tracking-tight">Gestione Scadenza</DialogTitle></div></div></DialogHeader>
-            <ScrollArea className="max-h-[70vh]">
-              <div className="p-10 space-y-8 bg-white">
-                <div className="grid grid-cols-2 gap-8">
-                   <div className="space-y-4">
-                      <Label className="text-[10px] font-black uppercase text-slate-400 border-b pb-1">Parametri Operativi</Label>
-                      <div className="space-y-1"><Label className="text-[10px] uppercase">Stato</Label><Select value={newStatus||""} onValueChange={setNewStatus}><SelectTrigger className="font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Mancato Rinnovo</SelectItem></SelectContent></Select></div>
-                      {isAdminOrOffice && (
-                        <div className="space-y-4 pt-2">
-                           <div className="space-y-1"><Label className="text-[10px] uppercase">Data Scadenza</Label><Input type="date" value={editDeadline||""} onChange={e=>setEditDeadline(e.target.value)} /></div>
-                           <div className="space-y-1"><Label className="text-[10px] uppercase">Prezzo (€)</Label><Input type="number" value={editPrice||"0"} onChange={e=>setEditPrice(e.target.value)} className="font-black text-primary" /></div>
-                        </div>
-                      )}
-                   </div>
-                   <div className="space-y-4">
-                      <Label className="text-[10px] font-black uppercase text-slate-400 border-b pb-1">Note e Istruzioni</Label>
-                      <Textarea value={editNotes||""} onChange={e=>setEditNotes(e.target.value)} placeholder="Istruzioni per l'operatore..." className="min-h-[150px] bg-slate-50 border-none shadow-inner" />
-                   </div>
+        {/* Modal Rettifica Scadenza */}
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiedi Rettifica</DialogTitle></div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={rectifyReason || ""} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi al Piano */}
+        <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-purple-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg"><CalendarPlus className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle><p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p></div></div></DialogHeader>
+            <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
+              {activePlans.length > 0 ? (
+                <div className="grid gap-3">{activePlans.map(plan => (<Button key={plan.id} variant="outline" className="justify-between h-auto py-4 rounded-2xl px-5 border-slate-100 hover:border-purple-600 hover:bg-purple-50 group text-left" onClick={() => handleAddToPlan(plan.id)}><div className="flex flex-col min-w-0 pr-4"><span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span><span className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{plan.startDate} — {plan.endDate}</span></div><ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" /></Button>))}</div>
+              ) : (<div className="text-center py-10 space-y-4"><div className="p-4 bg-slate-50 rounded-full w-fit mx-auto"><CalendarRange className="h-8 w-8 text-slate-200" /></div><p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato.</p></div>)}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0"><Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Post Acquisizione */}
+        <Dialog open={isPostAcquisitionModalOpen} onOpenChange={setIsPostAcquisitionModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-10 border-b bg-green-50/50">
+              <div className="flex flex-col items-center text-center gap-4">
+                <div className="p-4 bg-green-600 text-white rounded-3xl shadow-lg animate-bounce">
+                  <CheckCircle2 className="h-10 w-10" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Contratto Acquisito!</DialogTitle>
+                  <p className="font-bold text-[11px] uppercase text-green-700 mt-2">Pratica registrata con successo</p>
                 </div>
               </div>
-            </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between"><Button variant="ghost" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="px-10 rounded-xl font-black h-12 bg-primary text-white shadow-lg">Salva Modifiche</Button></DialogFooter>
+            </DialogHeader>
+            <div className="p-10 space-y-6 text-center">
+              <p className="text-sm font-medium text-slate-600 leading-relaxed">Desideri inviare il <strong>Link Pubblico</strong> del contratto al cliente per la consultazione immediata?</p>
+              <div className="flex flex-col gap-3">
+                <Button className="h-14 rounded-2xl font-black uppercase text-xs gap-3 bg-primary shadow-lg shadow-primary/20" onClick={async () => { if (lastAcquiredContractId && selectedClient.email) { await sendDocumentNotificationEmail(mailSettings, selectedClient.email, lastAcquiredContractId, 'contratto', selectedClient.name, window.location.origin); toast({ title: "Link Inviato" }); } setIsPostAcquisitionModalOpen(false); }}>
+                  <Send className="h-5 w-5" /> Invia Link al Cliente
+                </Button>
+                <Button variant="ghost" className="h-12 rounded-xl font-bold uppercase text-[10px] text-slate-400" onClick={() => setIsPostAcquisitionModalOpen(false)}>Invia in seguito</Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
 
@@ -830,7 +966,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </Card>
                   ))}</div></ScrollArea>
                 )}
-                {/* Altri step del verbale (tamponi, acqua, alimenti, firma) omessi per brevità ma integrabili simmetricamente */}
                 {reportStep >= 3 && reportStep <= 5 && (
                   <div className="flex items-center justify-center h-full text-slate-300 italic uppercase font-black text-sm">Configurazione Campionamenti e Firma in arrivo...</div>
                 )}
@@ -841,6 +976,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
              </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
+        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e)=>targetTraineeItemIdx!==null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
       </div>
     </DashboardLayout>
   );
