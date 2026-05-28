@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -71,7 +72,8 @@ import {
   Sparkles,
   Send,
   LayoutGrid,
-  Thermometer
+  Thermometer,
+  ListIcon
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -94,7 +96,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, isBefore } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, isBefore, isValid } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -146,9 +148,14 @@ const calculateTotalLordoForContract = (contract: Contract) => {
 const formatDisplayDate = (dateStr?: string) => {
   if (!dateStr) return '—';
   try {
+    const parsed = parseISO(dateStr);
+    if (isValid(parsed)) {
+      return format(parsed, 'dd-MM-yyyy');
+    }
+    // Fallback per date già formattate o in formati diversi
     if (dateStr.includes('-')) {
       const parts = dateStr.split('-');
-      if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
+      if (parts[0].length === 4) return `${parts[2]}-${parts[1]}-${parts[0]}`;
       return dateStr;
     }
     return dateStr;
@@ -188,8 +195,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
-  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
-
   const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
 
   const clientContracts = useMemo(() => {
@@ -223,10 +228,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Scadenzario States
+  // Scadenzario Future States
   const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 2)), 'yyyy-MM-dd'));
   
+  // Scadenzario Storico States
+  const [completedFrom, setCompletedFrom] = useState(format(startOfMonth(addMonths(new Date(), -1)), 'yyyy-MM-dd'));
+  const [completedTo, setCompletedTo] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [completedTypeFilter, setCompletedTypeFilter] = useState("all");
+
   // Detail Modal
   const [detailDeadlineId, setDetailDeadlineId] = useState<string | null>(null);
 
@@ -301,7 +311,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     
     scheduledJobs.forEach(job => {
       job.items?.forEach((item, index) => {
-        if (!item.plannedDeadline || item.status === 'not_renewed') return;
+        if (!item.plannedDeadline || item.status === 'not_renewed' || item.status === 'completed') return;
         
         try {
           const dDate = parseISO(item.plannedDeadline);
@@ -335,6 +345,56 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     });
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, selectedClient, upcomingFrom, upcomingTo, isMounted, id, workPlans]);
+
+  const clientCompletedMovements = useMemo(() => {
+    if (!isMounted || !selectedClient) return [];
+    const items: any[] = [];
+    const scheduledJobs = jobs.filter(j => j.clientId === id && j.status === 'scheduled');
+    
+    scheduledJobs.forEach(job => {
+      job.items?.forEach((item, index) => {
+        if (item.status !== 'completed' || !item.plannedDeadline) return;
+        
+        const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
+
+        // Filtro Tipologia
+        if (completedTypeFilter === 'service' && isSampling) return;
+        if (completedTypeFilter === 'sampling' && !isSampling) return;
+        
+        try {
+          const dDate = parseISO(item.plannedDeadline);
+          const start = startOfDay(parseISO(completedFrom));
+          const end = endOfDay(parseISO(completedTo));
+          if (!isWithinInterval(dDate, { start, end })) return;
+        } catch (e) { return; }
+
+        items.push({
+          uniqueId: `${job.id}-${index}`,
+          jobId: job.id, 
+          itemIndex: index,
+          clientId: id,
+          clientName: selectedClient.name,
+          serviceName: item.name, 
+          deadline: item.plannedDeadline, 
+          status: item.status,
+          price: item.price || 0,
+          traineeName: item.trainees?.[0]?.name,
+          trainees: item.trainees || [],
+          assignmentNotes: item.assignmentNotes || "",
+          suggestedPoint: item.suggestedPoint || "",
+          serviceId: item.serviceId,
+          isSampling,
+          taxRate: item.taxRate || 22
+        });
+      });
+    });
+    return items.sort((a, b) => b.deadline.localeCompare(a.deadline));
+  }, [jobs, selectedClient, completedFrom, completedTo, completedTypeFilter, isMounted, id]);
+
+  const currentDetailItem = useMemo(() => {
+    const all = [...clientScheduledMovements, ...clientCompletedMovements];
+    return all.find(m => m.uniqueId === detailDeadlineId);
+  }, [clientScheduledMovements, clientCompletedMovements, detailDeadlineId]);
 
   const selectedMovements = useMemo(() => 
     clientScheduledMovements.filter(m => selectedMovementIds.includes(m.uniqueId)),
@@ -514,7 +574,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
     setIsSendingRectify(true);
     try {
-      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${targetRectifyItem.deadline}\n\nMotivazione: ${rectifyReason.trim()}`;
+      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${formatDisplayDate(targetRectifyItem.deadline)}\n\nMotivazione: ${rectifyReason.trim()}`;
       addNotification({ title: "Richiesta Rettifica Scadenza", message: msgText, type: 'rectification', metadata: { contractId: targetRectifyItem.jobId, clientId: targetRectifyItem.clientId, clientName: targetRectifyItem.clientName, serviceName: targetRectifyItem.serviceName, deadline: targetRectifyItem.deadline, reason: rectifyReason.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name } });
       setIsRectifyModalOpen(false); setRectifyReason(""); setTargetRectifyItem(null);
       toast({ title: "Richiesta Inviata" });
@@ -618,10 +678,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   };
 
-  const currentDetailItem = useMemo(() => {
-    return clientScheduledMovements.find(m => m.uniqueId === detailDeadlineId);
-  }, [clientScheduledMovements, detailDeadlineId]);
-
   const activePlans = useMemo(() => workPlans.filter(p => p.status !== 'completed' && p.createdBy === currentUserProfile?.id), [workPlans, currentUserProfile]);
 
   if (!isMounted || !selectedClient) return null;
@@ -656,60 +712,131 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <Card className="border-none shadow-sm"><CardContent className="p-10"><ClientForm formData={formData} setFormData={setFormData} isEdit /></CardContent></Card>
           </TabsContent>
 
-          <TabsContent value="scadenzario" className="space-y-8 animate-in fade-in-50 duration-500">
-            <Card className="shadow-sm border-none bg-white p-8 rounded-[2rem]">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
-                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Periodo Dal</Label><Input type="date" value={upcomingFrom} onChange={e=>setUpcomingFrom(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
-                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Al</Label><Input type="date" value={upcomingTo} onChange={e=>setUpcomingTo(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
-                </div>
-                <div className="flex gap-3">
-                  <Button disabled={!onlyServicesSelected} className="rounded-xl h-12 px-8 font-black text-xs uppercase gap-2 shadow-lg shadow-primary/20" onClick={handleStartContractWizard}><Briefcase className="h-4 w-4" /> Crea Contratto ({selectedMovementIds.filter(id=>!clientScheduledMovements.find(m=>m.uniqueId===id)?.isSampling).length})</Button>
-                  <Button disabled={!hasSamplingsSelected} variant="secondary" className="rounded-xl h-12 px-8 font-black text-xs uppercase gap-2 shadow-lg" onClick={handleStartReportWizard}><ClipboardCheck className="h-4 w-4" /> Emetti Verbale ({selectedMovementIds.filter(id=>clientScheduledMovements.find(m=>m.uniqueId===id)?.isSampling).length})</Button>
-                </div>
+          <TabsContent value="scadenzario" className="space-y-12 animate-in fade-in-50 duration-500">
+            {/* SEZIONE SCADENZE FUTURE */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-3 px-2">
+                <div className="p-2 bg-primary text-white rounded-xl shadow-sm"><CalendarDays className="h-5 w-5" /></div>
+                <h3 className="text-xl font-black uppercase tracking-tight text-slate-800">Scadenze Future</h3>
               </div>
-            </Card>
-
-            <div className="grid grid-cols-1 gap-4">
-              {clientScheduledMovements.map(m => (
-                <Card key={m.uniqueId} className={cn("rounded-[2rem] border-2 transition-all group relative overflow-hidden w-full", selectedMovementIds.includes(m.uniqueId) ? "border-primary bg-primary/5 ring-4 ring-primary/5" : "border-transparent bg-white shadow-md")}>
-                  <div className={cn("absolute top-0 left-0 w-1.5 h-full", m.status === 'completed' ? "bg-green-500" : "bg-primary")} />
-                  <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                      <div className="flex items-center gap-6 flex-1 min-w-0">
-                        <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={v=>setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id=>id!==m.uniqueId))} className="h-6 w-6 rounded-lg border-2 border-slate-200 data-[state=checked]:border-primary shrink-0" />
-                        <div className="space-y-1 flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-black text-primary uppercase tracking-widest">{m.deadline}</span>
-                            <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700")}>{m.status}</Badge>
-                            {m.isPlannedInWorkPlan && <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black h-4 px-1.5 gap-1"><ClipboardCheck className="h-2 w-2" /> Pianificato</Badge>}
-                          </div>
-                          <h4 className="font-black text-base uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
-                          {m.traineeName && <p className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista: {m.traineeName}</p>}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-8 shrink-0">
-                        <div className="text-right">
-                          <p className="text-[9px] font-black uppercase text-slate-400">Importo</p>
-                          <p className="font-black text-primary text-xl">€{m.price.toLocaleString('it-IT')}</p>
-                        </div>
-                        <div className="flex items-center gap-2 border-l pl-8">
-                          <Button variant="ghost" size="icon" className="h-10 w-10 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>setDetailDeadlineId(m.uniqueId)} title="Dettagli Anagrafici"><Info className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-10 w-10 text-purple-600 hover:bg-purple-50 rounded-xl" onClick={()=>setItemToPlan(m)} title="Aggiungi al Piano"><CalendarPlus className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600 hover:bg-amber-50 rounded-xl" onClick={()=>{setTargetRectifyItem(m); setIsRectifyModalOpen(true);}} title="Richiedi Rettifica"><FileEdit className="h-5 w-5" /></Button>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-              {clientScheduledMovements.length === 0 && (
-                <div className="col-span-full py-24 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
-                  <CalendarRange className="h-12 w-12 mx-auto text-slate-200 mb-4" />
-                  <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessuna scadenza pianificata nel periodo</p>
+              <Card className="shadow-sm border-none bg-white p-8 rounded-[2.5rem]">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
+                    <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Periodo Dal</Label><Input type="date" value={upcomingFrom} onChange={e=>setUpcomingFrom(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
+                    <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Al</Label><Input type="date" value={upcomingTo} onChange={e=>setUpcomingTo(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
+                  </div>
+                  <div className="flex gap-3">
+                    <Button disabled={!onlyServicesSelected} className="rounded-xl h-12 px-8 font-black text-xs uppercase gap-2 shadow-lg shadow-primary/20" onClick={handleStartContractWizard}><Briefcase className="h-4 w-4" /> Crea Contratto ({selectedMovementIds.filter(id=>!clientScheduledMovements.find(m=>m.uniqueId===id)?.isSampling).length})</Button>
+                    <Button disabled={!hasSamplingsSelected} variant="secondary" className="rounded-xl h-12 px-8 font-black text-xs uppercase gap-2 shadow-lg" onClick={handleStartReportWizard}><ClipboardCheck className="h-4 w-4" /> Emetti Verbale ({selectedMovementIds.filter(id=>clientScheduledMovements.find(m=>m.uniqueId===id)?.isSampling).length})</Button>
+                  </div>
                 </div>
-              )}
+              </Card>
+
+              <div className="grid grid-cols-1 gap-4">
+                {clientScheduledMovements.map(m => (
+                  <Card key={m.uniqueId} className={cn("rounded-[2rem] border-2 transition-all group relative overflow-hidden w-full", selectedMovementIds.includes(m.uniqueId) ? "border-primary bg-primary/5 ring-4 ring-primary/5" : "border-transparent bg-white shadow-md")}>
+                    <div className={cn("absolute top-0 left-0 w-1.5 h-full", m.status === 'completed' ? "bg-green-500" : "bg-primary")} />
+                    <CardContent className="p-6">
+                      <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="flex items-center gap-6 flex-1 min-w-0">
+                          <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={v=>setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id=>id!==m.uniqueId))} className="h-6 w-6 rounded-lg border-2 border-slate-200 data-[state=checked]:border-primary shrink-0" />
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-black text-primary uppercase tracking-widest">{formatDisplayDate(m.deadline)}</span>
+                              <Badge variant="outline" className={cn("uppercase text-[8px] font-black border-none px-1.5 h-4", m.status === 'completed' ? "bg-green-50 text-green-700" : "bg-orange-50 text-orange-700")}>{m.status}</Badge>
+                              {m.isPlannedInWorkPlan && <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black h-4 px-1.5 gap-1"><ClipboardCheck className="h-2 w-2" /> Pianificato</Badge>}
+                            </div>
+                            <h4 className="font-black text-base uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
+                            {m.traineeName && <p className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista: {m.traineeName}</p>}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-8 shrink-0">
+                          <div className="text-right">
+                            <p className="text-[9px] font-black uppercase text-slate-400">Importo</p>
+                            <p className="font-black text-primary text-xl">€{m.price.toLocaleString('it-IT')}</p>
+                          </div>
+                          <div className="flex items-center gap-2 border-l pl-8">
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>setDetailDeadlineId(m.uniqueId)} title="Dettagli Anagrafici"><Info className="h-5 w-5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-purple-600 hover:bg-purple-50 rounded-xl" onClick={()=>setItemToPlan(m)} title="Aggiungi al Piano"><CalendarPlus className="h-5 w-5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600 hover:bg-amber-50 rounded-xl" onClick={()=>{setTargetRectifyItem(m); setIsRectifyModalOpen(true);}} title="Richiedi Rettifica"><FileEdit className="h-5 w-5" /></Button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                {clientScheduledMovements.length === 0 && (
+                  <div className="col-span-full py-24 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
+                    <CalendarRange className="h-12 w-12 mx-auto text-slate-200 mb-4" />
+                    <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessuna scadenza pianificata nel periodo</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* SEZIONE STORICO INTERVENTI ESEGUITI */}
+            <div className="space-y-6 pt-10 border-t border-dashed">
+              <div className="flex items-center gap-3 px-2">
+                <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-sm"><History className="h-5 w-5" /></div>
+                <h3 className="text-xl font-black uppercase tracking-tight text-slate-800">Storico Interventi Eseguiti</h3>
+              </div>
+              <Card className="shadow-sm border-none bg-white p-8 rounded-[2.5rem]">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Dal</Label><Input type="date" value={completedFrom} onChange={e=>setCompletedFrom(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Al</Label><Input type="date" value={completedTo} onChange={e=>setCompletedTo(e.target.value)} className="h-12 bg-slate-50 border-none shadow-inner font-bold rounded-xl px-4" /></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Tipologia</Label>
+                    <Select value={completedTypeFilter} onValueChange={setCompletedTypeFilter}>
+                      <SelectTrigger className="h-12 bg-slate-50 border-none shadow-inner rounded-xl font-bold"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutte le prestazioni</SelectItem>
+                        <SelectItem value="service">Solo Servizi Professionali</SelectItem>
+                        <SelectItem value="sampling">Solo Campionamenti Tecnici</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button variant="ghost" onClick={()=>{setCompletedTypeFilter('all'); setCompletedFrom(format(startOfMonth(addMonths(new Date(), -1)), 'yyyy-MM-dd')); setCompletedTo(format(new Date(), 'yyyy-MM-dd'));}} className="h-12 font-black uppercase text-[10px] gap-2"><X className="h-4 w-4" /> Reset</Button>
+                </div>
+              </Card>
+
+              <div className="grid grid-cols-1 gap-4">
+                {clientCompletedMovements.map(m => (
+                  <Card key={m.uniqueId} className="rounded-[2.5rem] border-2 border-transparent bg-white shadow-md transition-all group overflow-hidden w-full">
+                    <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
+                    <CardContent className="p-6">
+                      <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="flex items-center gap-6 flex-1 min-w-0">
+                          <div className="p-4 bg-emerald-50 text-emerald-600 rounded-3xl shrink-0"><CheckCircle2 className="h-6 w-6" /></div>
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Eseguito il: {formatDisplayDate(m.deadline)}</span>
+                              <Badge className="bg-emerald-100 text-emerald-800 text-[8px] font-black uppercase px-2 h-4 border-none">Completato</Badge>
+                            </div>
+                            <h4 className="font-black text-base uppercase text-slate-800 leading-tight truncate">{m.serviceName}</h4>
+                            {m.traineeName && <p className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista: {m.traineeName}</p>}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-8 shrink-0">
+                          <div className="text-right">
+                            <p className="text-[9px] font-black uppercase text-slate-400">Valore Commessa</p>
+                            <p className="font-black text-slate-800 text-xl">€{m.price.toLocaleString('it-IT')}</p>
+                          </div>
+                          <div className="flex items-center gap-2 border-l pl-8">
+                            <Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-2xl" onClick={()=>setDetailDeadlineId(m.uniqueId)} title="Visualizza Dettagli"><Info className="h-6 w-6" /></Button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                {clientCompletedMovements.length === 0 && (
+                  <div className="col-span-full py-20 text-center bg-slate-50/50 rounded-[3rem] border-2 border-dashed">
+                    <History className="h-10 w-10 mx-auto text-slate-200 mb-3" />
+                    <p className="text-[11px] font-black uppercase text-slate-300 tracking-widest">Nessun intervento eseguito trovato nel periodo</p>
+                  </div>
+                )}
+              </div>
             </div>
           </TabsContent>
 
@@ -772,41 +899,47 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </TabsContent>
         </Tabs>
 
-        {/* Modal Dettaglio Scadenza */}
+        {/* Modal Dettaglio Scadenza Unificato */}
         <Dialog open={!!detailDeadlineId} onOpenChange={(v)=>!v && setDetailDeadlineId(null)}>
-          <DialogContent className="sm:max-w-[550px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Info className="h-6 w-6" /></div>
-                <div><DialogTitle className="text-xl font-black uppercase">Dettaglio Scadenza</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Dati operativi e anagrafica</p></div>
+          <DialogContent className="sm:max-w-[600px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-10 border-b bg-slate-50/50">
+              <div className="flex items-center gap-5">
+                <div className="p-4 bg-primary text-white rounded-2xl shadow-xl"><Info className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Dettaglio Operativo</DialogTitle><p className="text-[11px] font-black uppercase text-primary mt-1 tracking-widest">Informazioni tecniche e anagrafica corsisti</p></div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-8 bg-white">
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Servizio</Label><p className="font-black text-sm uppercase text-slate-800 leading-tight">{currentDetailItem?.serviceName}</p></div>
-                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data Prevista</Label><p className="font-bold text-sm text-primary">{currentDetailItem?.deadline}</p></div>
+            <div className="p-10 space-y-10 bg-white">
+              <div className="grid grid-cols-2 gap-8">
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Servizio / Analisi</Label><p className="font-black text-lg uppercase text-slate-800 leading-tight">{currentDetailItem?.serviceName}</p></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Esecuzione / Prevista</Label><p className="font-black text-lg text-primary">{formatDisplayDate(currentDetailItem?.deadline)}</p></div>
+              </div>
+              
+              <div className="space-y-4 pt-6 border-t border-dashed">
+                <div className="flex items-center justify-between"><h5 className="text-[11px] font-black uppercase text-slate-700 tracking-widest flex items-center gap-2"><ListTodo className="h-4 w-4 text-primary" /> Note Operative</h5><Badge variant="outline" className="bg-slate-50 font-black text-[9px]">€ {currentDetailItem?.price.toLocaleString('it-IT')}</Badge></div>
+                <div className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 shadow-inner italic text-sm text-slate-600">
+                  {currentDetailItem?.assignmentNotes || "Nessuna istruzione specifica inserita dall'ufficio."}
+                  {currentDetailItem?.suggestedPoint && (<div className="mt-4 pt-4 border-t border-slate-200 not-italic"><span className="text-[9px] font-black uppercase text-blue-600 block mb-1">Punto di prelievo suggerito</span><span className="text-xs font-black uppercase text-blue-800">{currentDetailItem.suggestedPoint}</span></div>)}
                 </div>
-                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Costo Stimato</Label><p className="font-black text-xl text-slate-800">€{currentDetailItem?.price.toLocaleString('it-IT')}</p></div>
               </div>
 
               {currentDetailItem?.trainees && currentDetailItem.trainees.length > 0 && (
-                <div className="space-y-4 pt-6 border-t border-dashed">
-                  <h5 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-4 w-4" /> Anagrafica Corsista</h5>
-                  <div className="grid grid-cols-2 gap-6 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
-                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><p className="text-sm font-black uppercase text-slate-800">{currentDetailItem.trainees[0].name}</p></div>
+                <div className="space-y-5 pt-4">
+                  <h5 className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-4 w-4" /> Anagrafica Partecipante</h5>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-primary/[0.03] p-8 rounded-[2.5rem] border border-primary/5 shadow-sm relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-4 opacity-5"><Users className="h-20 w-20" /></div>
+                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><p className="text-base font-black uppercase text-slate-800">{currentDetailItem.trainees[0].name}</p></div>
                     <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><p className="text-xs font-bold uppercase text-slate-600">{currentDetailItem.trainees[0].jobRole || '—'}</p></div>
                     <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo Nascita</Label><p className="text-xs font-medium uppercase text-slate-600">{currentDetailItem.trainees[0].birthPlace || '—'}</p></div>
                     <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data Nascita</Label><p className="text-xs font-medium uppercase text-slate-600">{currentDetailItem.trainees[0].birthDate || '—'}</p></div>
-                    <div className="col-span-2 space-y-2 pt-2 border-t border-slate-200">
-                      <p className="text-[10px] flex items-center gap-2 lowercase font-medium text-primary"><Mail className="h-3.5 w-3.5" />{currentDetailItem.trainees[0].email || '—'}</p>
-                      <p className="text-[10px] flex items-center gap-2 font-medium text-slate-600"><Phone className="h-3.5 w-3.5" />{currentDetailItem.trainees[0].phone || '—'}</p>
+                    <div className="col-span-full pt-4 mt-2 border-t border-primary/10 flex flex-col gap-2">
+                      {currentDetailItem.trainees[0].email && <p className="text-[10px] flex items-center gap-2 lowercase font-bold text-primary"><Mail className="h-3.5 w-3.5" />{currentDetailItem.trainees[0].email}</p>}
+                      {currentDetailItem.trainees[0].phone && <p className="text-[10px] flex items-center gap-2 font-bold text-slate-600"><Phone className="h-3.5 w-3.5" />{currentDetailItem.trainees[0].phone}</p>}
                     </div>
                   </div>
                 </div>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end"><Button variant="outline" className="rounded-xl font-black px-10" onClick={()=>setDetailDeadlineId(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end"><Button variant="outline" className="rounded-xl font-black px-12 h-11 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={()=>setDetailDeadlineId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1001,7 +1134,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.tamponi.map((t, i) => (
-                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
