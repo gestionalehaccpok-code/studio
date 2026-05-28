@@ -37,7 +37,8 @@ import {
   LayoutGrid,
   TrendingUp,
   ListIcon,
-  ArrowRight
+  ArrowRight,
+  ClipboardCheck
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -937,6 +938,9 @@ export default function LaboratoryPage() {
                 </TabsContent>
               </Tabs>
             </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0">
+              <Button variant="outline" className="font-black rounded-2xl px-12 h-12 uppercase text-[10px] tracking-widest border-slate-300" onClick={() => setIsDetailsOpen(false)}>Chiudi Vista</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
