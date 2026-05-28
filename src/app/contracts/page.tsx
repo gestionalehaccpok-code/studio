@@ -128,6 +128,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 function addWorkingDays(date: Date, days: number): Date {
   let result = new Date(date);
@@ -826,6 +827,26 @@ function ContrattiContent() {
       if (status === 'active') {
         const client = allClients.find(c => c.id === targetClientId) || newClientData;
         addNotification({ title: "Nuova Pratica Acquisita", message: `È stato acquisito un nuovo contratto (${uniqueId}) per il cliente ${client?.name}.`, type: 'system', metadata: { contractId: uniqueId, clientId: targetClientId, clientName: client?.name, authorId: currentUserProfile.id, authorName: currentUserProfile.name } });
+        
+        // Update original scheduled items status to in_progress
+        if (selectedProposalIds.length > 0) {
+          const updatesByJob: Record<string, number[]> = {};
+          proposedItems.filter(p => selectedProposalIds.includes(p.uniqueId)).forEach(p => {
+            if (!updatesByJob[p.jobId]) updatesByJob[p.jobId] = [];
+            updatesByJob[p.jobId].push(p.itemIndex);
+          });
+          Object.entries(updatesByJob).forEach(([jobId, indices]) => {
+            const originalJob = allJobs.find(j => j.id === jobId);
+            if (originalJob && originalJob.items) {
+              const nextItems = [...originalJob.items];
+              indices.forEach(idx => {
+                if (nextItems[idx]) nextItems[idx] = { ...nextItems[idx], status: 'in_progress' };
+              });
+              updateJob(jobId, { items: nextItems });
+            }
+          });
+        }
+        
         setLastAcquiredContractId(uniqueId);
         setIsPostAcquisitionModalOpen(true);
       }
@@ -1259,7 +1280,7 @@ function ContrattiContent() {
                           const items = newContractData.items || [];
                           if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
                           else {
-                            const checklist = service.defaultChecklistId ? checklistTemplates.find(t => t.id === service.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+                            const checklist = service.defaultChecklistId ? checklistTemplates.find(t => t.id === service.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem)) : [];
                             setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', trainingType: 'nuova', operationalChecklist: checklist }]});
                           }
                         }}><div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>{(newContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <Plus className="h-4 w-4 text-slate-300" />}</div></Card>))}</div>
@@ -1401,7 +1422,7 @@ function ContrattiContent() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white text-blue-600 border-blue-200 hover:bg-blue-50" onClick={() => viewingContractId && handleManualSendPublicLink(viewingContractId)} disabled={isSendingPublicLink}>
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingContractId && handleManualSendPublicLink(viewingContractId)} disabled={isSendingPublicLink}>
                     {isSendingPublicLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Invio Link Contratto
                   </Button>
                   <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
@@ -1856,8 +1877,11 @@ function ContrattiContent() {
                   </div>
                 </Card>
               ))}
+              {checklistTemplates.length === 0 && (
+                <div className="text-center py-10 opacity-30 italic">Nessun template checklist configurato.</div>
+              )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
               <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
           </DialogContent>
