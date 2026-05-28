@@ -859,7 +859,7 @@ export default function ScadenzarioPage() {
   if (!isMounted) return null;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout fullWidth>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Pianificazione ciclica delle prestazioni.</p></div>
@@ -1000,7 +1000,7 @@ export default function ScadenzarioPage() {
                           <div className="flex flex-col">
                             <span className="font-bold text-slate-700 uppercase text-xs truncate max-w-[200px]">{item.clientName}</span>
                             <span className="text-[9px] font-black text-muted-foreground uppercase truncate max-w-[200px] flex items-center gap-1">
-                              <MapPin className="h-2.5 w-2.5 opacity-50" /> {item.clientAddress}, {item.clientCity}
+                              <MapPin className="h-2.5 w-2.5 opacity-50" /> {item.clientAddress}, {item.clientCity} ({item.clientProvince})
                             </span>
                           </div>
                         </TableCell>
