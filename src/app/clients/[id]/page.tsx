@@ -113,6 +113,43 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Verifica azioni di monitoraggio contro agenti infestanti", status: 'conforme', notes: "" },
 ];
 
+const calculateTotalLordoForContract = (contract: Contract) => {
+  const items = contract.items || [];
+  const adjType = contract.adjustmentType || 'none';
+  const adjPerc = contract.adjustmentPercentage || 0;
+  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+  let totalTaxable = 0;
+  let totalVat = 0;
+
+  items.forEach(item => {
+    const billableCount = (item.trainees && item.trainees.length > 0) 
+      ? item.trainees.filter(t => !t.isFree).length 
+      : (item.qty || 1);
+    
+    const itemBase = item.price * billableCount;
+    const itemAdjustedTaxable = itemBase * adjFactor;
+    const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+    totalTaxable += itemAdjustedTaxable;
+    totalVat += itemVat;
+  });
+
+  return totalTaxable + totalVat;
+};
+
+const formatDisplayDate = (dateStr?: string) => {
+  if (!dateStr) return '—';
+  try {
+    if (dateStr.includes('-')) {
+      const parts = dateStr.split('-');
+      if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
+      return dateStr;
+    }
+    return dateStr;
+  } catch (e) { return dateStr; }
+};
+
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -159,18 +196,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   useEffect(() => {
     if (selectedClient) setFormData({ ...selectedClient });
   }, [selectedClient]);
-
-  const formatDisplayDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
-    try {
-      if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
-        return dateStr;
-      }
-      return dateStr;
-    } catch (e) { return dateStr; }
-  };
 
   const handleSaveClient = () => {
     if (!formData.name || !selectedClient) return;
