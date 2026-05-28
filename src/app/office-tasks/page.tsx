@@ -1341,7 +1341,7 @@ export default function OfficeTasksPage() {
                               />
                             ) : (
                               <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                                {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                                {selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}
                               </div>
                             )}
 
