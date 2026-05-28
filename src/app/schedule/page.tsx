@@ -985,7 +985,7 @@ export default function ScadenzarioPage() {
             <Card className="shadow-sm border-none bg-white overflow-hidden">
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente / Località</TableHead><TableHead className="font-bold uppercase text-[10px]">Prestazione</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="font-bold uppercase text-[10px]">Costo</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente / Località / Indirizzo</TableHead><TableHead className="font-bold uppercase text-[10px]">Prestazione</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="font-bold uppercase text-[10px]">Costo</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {paginatedItems.map((item) => (
                       <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16 group">
@@ -998,8 +998,8 @@ export default function ScadenzarioPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col">
-                            <span className="font-bold text-slate-700 uppercase text-xs truncate max-w-[200px]">{item.clientName}</span>
-                            <span className="text-[9px] font-black text-muted-foreground uppercase truncate max-w-[200px] flex items-center gap-1">
+                            <span className="font-bold text-slate-700 uppercase text-xs truncate max-w-[250px]">{item.clientName}</span>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase truncate max-w-[250px] flex items-center gap-1">
                               <MapPin className="h-2.5 w-2.5 opacity-50" /> {item.clientAddress}, {item.clientCity} ({item.clientProvince})
                             </span>
                           </div>
@@ -1235,6 +1235,45 @@ export default function ScadenzarioPage() {
                     </div>
                   </div>
                 </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? safeFormatDate(selectedManageItem.traineeDetails.birthDate) : 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {selectedManageItem.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>{isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}</DialogFooter>
