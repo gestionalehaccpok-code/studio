@@ -168,6 +168,12 @@ export default function OfficeTasksPage() {
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const detailAttachmentInputRef = useRef<HTMLInputElement>(null);
 
+  // States for Integrazioni
+  const [isIntegrationModalOpen, setIsIntegrationModalOpen] = useState(false);
+  const [newIntegrationMessage, setNewIntegrationMessage] = useState("");
+  const [newIntegrationFiles, setNewIntegrationFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isUploadingIntegration, setIsUploadingIntegration] = useState(false);
+
   const kanbanColumns = useMemo(() => {
     return (companySettings.kanbanColumns || DEFAULT_COLUMNS).sort((a, b) => a.order - b.order);
   }, [companySettings.kanbanColumns]);
@@ -523,30 +529,6 @@ export default function OfficeTasksPage() {
     toast({ title: "Integrazione Rimossa" });
   };
 
-  const handleDeleteIntegrationAttachment = async (integrationId: string, fileUrl: string) => {
-    if (!selectedViewContract) return;
-    
-    const nextIntegrations = (selectedViewContract.integrations || []).map(int => {
-      if (int.id === integrationId) {
-        return {
-          ...int,
-          attachments: (int.attachments || []).filter(a => a.url !== fileUrl)
-        };
-      }
-      return int;
-    });
-
-    try {
-      if (fileUrl.includes('firebasestorage')) {
-        await deleteFileFromStorage(storage, fileUrl);
-      }
-      updateJob(selectedViewContract.id, { integrations: nextIntegrations });
-      toast({ title: "Allegato integrazione rimosso" });
-    } catch (err) {
-      toast({ title: "Errore rimozione", variant: "destructive" });
-    }
-  };
-
   const handleDeleteResolution = (resolutionId: string) => {
     if (!selectedViewContract) return;
     const nextResolutions = (selectedViewContract.resolutions || []).filter(res => res.id !== resolutionId);
@@ -596,17 +578,70 @@ export default function OfficeTasksPage() {
     }
   };
 
-  // Financial Handlers
-  const paymentStats = useMemo(() => {
-    if (!selectedViewContract) return { total: 0, paid: 0, residual: 0 };
-    const total = calculateTotalLordoForContract(selectedViewContract);
-    const initial = selectedViewContract.initialPayment || 0;
-    const directPayments = (selectedViewContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const installmentsPaid = (selectedViewContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
-    const paid = initial + directPayments + installmentsPaid;
-    const residual = Math.max(0, total - paid);
-    return { total, paid, residual };
-  }, [selectedViewContract]);
+  const handleIntegrationFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...newIntegrationFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setNewIntegrationFiles(newList);
+  };
+
+  const handleSaveIntegration = async () => {
+    if (!selectedViewContract || !newIntegrationMessage.trim() || !currentUserProfile) return;
+    
+    setIsUploadingIntegration(true);
+    try {
+      const uploadedAttachments = [];
+      for (const item of newIntegrationFiles) {
+        const path = `contracts/${selectedViewContract.id}/integrations/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedAttachments.push({ name: item.name, size: item.size, url });
+      }
+
+      const newEntry: IntegrationEntry = {
+        id: `INT-${Date.now()}`,
+        message: newIntegrationMessage.trim(),
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm'),
+        attachments: uploadedAttachments
+      };
+
+      const nextIntegrations = [...(selectedViewContract.integrations || []), newEntry];
+      updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+      
+      toast({ title: "Integrazione Aggiunta" });
+      setIsIntegrationModalOpen(false);
+      setNewIntegrationMessage("");
+      setNewIntegrationFiles([]);
+    } catch (err) {
+      toast({ title: "Errore caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingIntegration(false);
+    }
+  };
+
+  const handleToggleInstallmentPaid = (instIdx: number) => {
+    if (!selectedViewContract) return;
+    const nextInst = [...(selectedViewContract.installments || [])];
+    const isDone = !nextInst[instIdx].paid;
+    nextInst[instIdx] = { ...nextInst[instIdx], paid: isDone, paidDate: isDone ? format(new Date(), 'dd-MM-yyyy') : undefined };
+    
+    const totalPaid = (selectedViewContract.initialPayment || 0) + 
+                      (selectedViewContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                      nextInst.filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
+    
+    const newStatus = totalPaid >= calculateTotalLordoForContract(selectedViewContract) - 0.01 ? 'saldato' : 'parziale';
+    
+    updateJob(selectedViewContract.id, { installments: nextInst, paymentStatus: newStatus as PaymentStatus });
+    toast({ title: isDone ? "Rata Saldata" : "Rata Ripristinata" });
+  };
 
   const handleAddPaymentEntry = () => {
     if (!selectedViewContract || !newPaymentAmount) return;
@@ -655,22 +690,6 @@ export default function OfficeTasksPage() {
       paymentStatus: newStatus as PaymentStatus
     });
     toast({ title: "Movimento rimosso" });
-  };
-
-  const handleToggleInstallmentPaid = (instIdx: number) => {
-    if (!selectedViewContract) return;
-    const nextInst = [...(selectedViewContract.installments || [])];
-    const isDone = !nextInst[instIdx].paid;
-    nextInst[instIdx] = { ...nextInst[instIdx], paid: isDone, paidDate: isDone ? format(new Date(), 'dd-MM-yyyy') : undefined };
-    
-    const totalPaid = (selectedViewContract.initialPayment || 0) + 
-                      (selectedViewContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
-    
-    const newStatus = totalPaid >= calculateTotalLordoForContract(selectedViewContract) - 0.01 ? 'saldato' : 'parziale';
-    
-    updateJob(selectedViewContract.id, { installments: nextInst, paymentStatus: newStatus as PaymentStatus });
-    toast({ title: isDone ? "Rata Saldata" : "Rata Ripristinata" });
   };
 
   const handleAddInstallment = () => {
@@ -827,6 +846,8 @@ export default function OfficeTasksPage() {
     `);
     printWindow.document.close();
   };
+
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted) return null;
 
@@ -1264,7 +1285,7 @@ export default function OfficeTasksPage() {
                                       <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
                                       {chk.completed && chk.completedAt && <p className="text-[7px] font-bold text-green-600 uppercase italic">Eseguito il {chk.completedAt}</p>}
                                     </div>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/chk:opacity-100" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/chk:opacity-100 transition-opacity" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                   </div>
                                 ))}
                               </div>
@@ -1298,11 +1319,11 @@ export default function OfficeTasksPage() {
                                   <div className="flex gap-2">
                                     <Input 
                                       type="date" 
-                                      className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1 w-full"
+                                      className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1 w-full shadow-inner"
                                       value={detailTechnicalDeadline}
                                       onChange={(e) => setDetailTechnicalDeadline(e.target.value)}
                                     />
-                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary shrink-0" onClick={handleSaveDetailNotes}><Save className="h-3.5 w-3.5" /></Button>
+                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary shrink-0 rounded-lg" onClick={handleSaveDetailNotes}><Save className="h-3.5 w-3.5" /></Button>
                                   </div>
                                 ) : (
                                   <p className="font-black text-xs text-primary">{detailTechnicalDeadline ? format(parseISO(detailTechnicalDeadline), 'dd-MM-yyyy') : 'N/D'}</p>
@@ -1318,108 +1339,47 @@ export default function OfficeTasksPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <div className="flex items-center justify-between border-b pb-2">
                             <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4>
-                            {isAdminOrOffice && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="h-6 text-[8px] font-black uppercase text-primary gap-1"
-                                onClick={handleSaveDetailNotes}
-                                disabled={isSavingNotes}
-                              >
-                                {isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                                Salva Note
-                              </Button>
-                            )}
+                            <Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button>
                           </div>
                           <div className="space-y-4">
-                            {isAdminOrOffice ? (
-                              <Textarea 
-                                className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner text-xs font-medium p-4"
-                                value={detailOfficeNotes}
-                                onChange={(e) => setDetailOfficeNotes(e.target.value)}
-                                placeholder="Inserisci qui le comunicazioni per l'ufficio..."
-                              />
-                            ) : (
-                              <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                                {selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}
-                              </div>
-                            )}
-
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>
                             {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 && (
                               <div className="space-y-2 pt-2">
-                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 px-1">
-                                  <Paperclip className="h-3 w-3" /> Allegati Originali Pratica
-                                </p>
+                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 px-1"><Paperclip className="h-3 w-3" /> Allegati Originali Pratica</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                   {selectedViewContract.attachments.map((file: any, fIdx: number) => (
-                                    <Button 
-                                      key={fIdx} 
-                                      variant="ghost" 
-                                      size="sm" 
-                                      className="h-9 px-3 text-[10px] font-bold bg-slate-50 border rounded-xl hover:bg-slate-100 justify-start" 
-                                      onClick={() => file.url && window.open(file.url, '_blank')}
-                                    >
-                                      <FileText className="h-4 w-4 mr-2 text-primary" /> 
-                                      <span className="truncate">{file.name}</span>
+                                    <Button key={fIdx} variant="ghost" size="sm" className="h-9 px-3 text-[10px] font-bold bg-slate-50 border rounded-xl hover:bg-slate-100 justify-start" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                      <FileText className="h-4 w-4 mr-2 text-primary" /> <span className="truncate">{file.name}</span>
                                     </Button>
                                   ))}
                                 </div>
                               </div>
                             )}
-
                             {selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
-                              <div className="space-y-3 mt-4">
-                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
-                                  <RefreshCw className="h-3 w-3" /> Integrazioni Consulente
-                                </p>
+                              <div className="space-y-3 pt-2">
+                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Storico Integrazioni</p>
                                 {selectedViewContract.integrations.map((int: IntegrationEntry) => (
-                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 group/int">
+                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 relative group/int">
                                     <div className="flex justify-between items-center">
                                       <div className="flex items-center gap-2">
                                         <span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span>
                                         <span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span>
                                       </div>
-                                      {isAdminOrOffice && (
-                                        <div className="flex gap-1 opacity-0 group-hover/int:opacity-100 transition-opacity">
-                                          <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-6 w-6 text-blue-600 hover:bg-blue-100"
-                                            onClick={() => { setEditingIntegrationId(int.id); setEditIntegrationMessage(int.message); }}
-                                          >
-                                            <Edit2 className="h-3 w-3" />
-                                          </Button>
-                                          <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-6 w-6 text-destructive hover:bg-red-100"
-                                            onClick={() => handleDeleteIntegration(int.id)}
-                                          >
-                                            <Trash2 className="h-3 w-3" />
-                                          </Button>
-                                        </div>
-                                      )}
                                     </div>
-                                    {editingIntegrationId === int.id ? (
-                                      <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-1">
-                                        <Textarea 
-                                          className="min-h-[80px] text-xs bg-white"
-                                          value={editIntegrationMessage}
-                                          onChange={e => setEditIntegrationMessage(e.target.value)}
-                                        />
-                                        <div className="flex justify-end gap-2">
-                                          <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase font-bold" onClick={() => setEditingIntegrationId(null)}>Annulla</Button>
-                                          <Button size="sm" className="h-7 text-[9px] uppercase font-black" onClick={() => handleUpdateIntegration(int.id)}>Salva</Button>
-                                        </div>
+                                    <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
+                                    {int.attachments && int.attachments.length > 0 && (
+                                      <div className="flex flex-wrap gap-2 pt-1">
+                                        {int.attachments.map((file, fIdx) => (
+                                          <Button key={fIdx} variant="ghost" size="sm" className="h-7 px-2 text-[8px] font-bold bg-white border rounded-lg hover:bg-blue-50" onClick={() => window.open(file.url, '_blank')}>
+                                            <Paperclip className="h-3 w-3 mr-1" /> {file.name}
+                                          </Button>
+                                        ))}
                                       </div>
-                                    ) : (
-                                      <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
                                     )}
                                   </div>
                                 ))}
                               </div>
                             )}
-
                             {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
                               <div className="space-y-3 mt-6 pt-6 border-t border-dashed">
                                 <p className="text-[9px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2">
@@ -1434,16 +1394,6 @@ export default function OfficeTasksPage() {
                                       </div>
                                       <div className="flex items-center gap-2">
                                         <Badge variant="outline" className="text-[7px] font-black uppercase border-green-200 text-green-600 bg-white shadow-sm">Sblocco</Badge>
-                                        {isAdminOrOffice && (
-                                          <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-6 w-6 text-destructive opacity-0 group-hover/res:opacity-100 transition-opacity"
-                                            onClick={() => handleDeleteResolution(res.id)}
-                                          >
-                                            <Trash2 className="h-3 w-3" />
-                                          </Button>
-                                        )}
                                       </div>
                                     </div>
                                     <p className="text-xs font-medium text-slate-700 italic leading-relaxed">"{res.message}"</p>
@@ -1460,53 +1410,6 @@ export default function OfficeTasksPage() {
                                 ))}
                               </div>
                             )}
-                          </div>
-                        </Card>
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <div className="flex items-center justify-between border-b pb-2">
-                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documentazione Pratica Extra</h4>
-                            {isAdminOrOffice && (
-                              <>
-                                <Button 
-                                  variant="outline" 
-                                  size="sm" 
-                                  className="h-6 rounded-lg font-black text-[8px] uppercase gap-1 border-primary text-primary"
-                                  onClick={() => detailAttachmentInputRef.current?.click()}
-                                  disabled={isUploadingAttachment}
-                                >
-                                  {isUploadingAttachment ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Upload className="h-2.5 w-2.5" />}
-                                  Aggiungi
-                                </Button>
-                                <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
-                              </>
-                            )}
-                          </div>
-                          <div className="space-y-6">
-                            <div className="space-y-2">
-                              {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
-                                selectedViewContract.attachments.map((file: any, i: number) => (
-                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors group">
-                                    <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                      <div className="p-2 bg-white rounded-lg border text-primary shadow-sm">
-                                        <FileText className="h-4 w-4" />
-                                      </div>
-                                      <div className="flex flex-col">
-                                        <span className="text-xs font-bold text-slate-700 truncate max-w-[180px]">{file.name}</span>
-                                        <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
-                                      </div>
-                                    </div>
-                                    <div className="flex gap-1">
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}><Download className="h-4 w-4" /></Button>
-                                      {isAdminOrOffice && (
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveDetailAttachment(i)}><Trash2 className="h-4 w-4" /></Button>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))
-                              ) : (
-                                <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
-                              )}
-                            </div>
                           </div>
                         </Card>
                       </div>
@@ -1944,6 +1847,18 @@ export default function OfficeTasksPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50">
               <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Integrazione Pratica */}
+        <Dialog open={isIntegrationModalOpen} onOpenChange={setIsIntegrationModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-blue-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><MessageCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Integra Pratica</DialogTitle><p className="text-[10px] font-bold text-blue-600 uppercase">Aggiungi commenti o allegati alla lavorazione</p></div></div></DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Commento / Integrazione *</Label><Textarea placeholder="Scrivi qui le informazioni aggiuntive..." className="min-h-[120px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={newIntegrationMessage || ""} onChange={e => setNewIntegrationMessage(e.target.value)} /></div>
+              <div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase text-slate-400">Allegati Integrativi</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2 border-primary text-primary" onClick={() => integrationFileInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Aggiungi File</Button><input type="file" multiple className="hidden" ref={integrationFileInputRef} onChange={handleIntegrationFileChange} /></div><div className="grid grid-cols-1 gap-2">{newIntegrationFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setNewIntegrationFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}</div></div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsIntegrationModalOpen(false)}>Annulla</Button><Button onClick={handleSaveIntegration} disabled={!newIntegrationMessage.trim() || isUploadingIntegration} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">{isUploadingIntegration ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Integrazione</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
