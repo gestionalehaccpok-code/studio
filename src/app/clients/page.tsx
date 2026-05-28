@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -213,8 +212,18 @@ export default function ClientsPage() {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
       return;
     }
+
+    // Surgical change: Auto-assigning to creator if consultant/capo area
+    let assignedIds = formData.assignedUserIds || [];
+    if (currentUserProfile && (currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area')) {
+      if (!assignedIds.includes(currentUserProfile.id)) {
+        assignedIds = [...assignedIds, currentUserProfile.id];
+      }
+    }
+
     const clientData: Client = {
       ...formData,
+      assignedUserIds: assignedIds,
       id: `CLI-${Date.now()}`,
       createdAt: new Date().toISOString(),
       isArchived: false,
@@ -469,9 +478,7 @@ export default function ClientsPage() {
                                     </AlertDialogTrigger>
                                     <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                                       <AlertDialogHeader>
-                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
-                                          <Trash2 className="h-8 w-8" />
-                                        </div>
+                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                         <AlertDialogTitle className="text-2xl font-black uppercase">Eliminazione Definitiva</AlertDialogTitle>
                                         <AlertDialogDescription className="font-medium text-slate-600">
                                           Stai per eliminare definitivamente <strong>{client.name}</strong> e TUTTI i dati associati (contratti, scadenze, verbali, notifiche). 
