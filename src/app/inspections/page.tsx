@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -49,7 +48,8 @@ import {
   History,
   Archive,
   RotateCcw,
-  Pencil
+  Pencil,
+  Sparkles
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
@@ -122,7 +122,7 @@ function InspectionsContent() {
   const [step, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
-  const [reportDate, setReportDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [reportDate, setReportDate] = useState("");
   const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
   const [isDrawing, setIsDrawing] = useState(false);
@@ -159,6 +159,7 @@ function InspectionsContent() {
 
   useEffect(() => {
     setIsMounted(true);
+    setReportDate(format(new Date(), 'yyyy-MM-dd'));
   }, []);
 
   // Leggi i parametri dall'URL all'apertura
@@ -239,10 +240,10 @@ function InspectionsContent() {
       let matchesDate = true;
       if (dateFrom || dateTo) {
         try {
-          const reportDate = parse(r.date, 'dd-MM-yyyy', new Date());
+          const reportDateParsed = parse(r.date, 'dd-MM-yyyy', new Date());
           const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
           const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
-          matchesDate = isWithinInterval(reportDate, { start, end });
+          matchesDate = isWithinInterval(reportDateParsed, { start, end });
         } catch (e) { matchesDate = true; }
       }
 
@@ -747,7 +748,7 @@ function InspectionsContent() {
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
-                                  <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.acqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
+                                  <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
                                 </div>
                               </div>
                             </div>

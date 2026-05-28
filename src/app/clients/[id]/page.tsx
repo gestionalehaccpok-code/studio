@@ -187,8 +187,21 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([]);
   const [isUploadingDocs, setIsUploadingDocs] = useState(false);
 
+  // States per date inizializzati a stringa vuota per evitare errori di idratazione
+  const [upcomingFrom, setUpcomingFrom] = useState("");
+  const [upcomingTo, setUpcomingTo] = useState("");
+  const [completedFrom, setCompletedFrom] = useState("");
+  const [completedTo, setCompletedTo] = useState("");
+  const [reportDate, setReportDate] = useState("");
+
   useEffect(() => {
     setIsMounted(true);
+    const now = new Date();
+    setUpcomingFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+    setUpcomingTo(format(endOfMonth(addMonths(now, 2)), 'yyyy-MM-dd'));
+    setCompletedFrom(format(startOfMonth(addMonths(now, -1)), 'yyyy-MM-dd'));
+    setCompletedTo(format(now, 'yyyy-MM-dd'));
+    setReportDate(format(now, 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -277,11 +290,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [wizardStep, setWizardStep] = useState(1);
   const [reportStep, setReportStep] = useState(1);
   
-  const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-  const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 2)), 'yyyy-MM-dd'));
-  
-  const [completedFrom, setCompletedFrom] = useState(format(startOfMonth(addMonths(new Date(), -1)), 'yyyy-MM-dd'));
-  const [completedTo, setCompletedTo] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [completedTypeFilter, setCompletedTypeFilter] = useState("all");
 
   const [detailDeadlineId, setDetailDeadlineId] = useState<string | null>(null);
@@ -336,7 +344,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
 
-  const [reportDate, setReportDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [reportNotes, setReportNotes] = useState("");
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [inspectionData, setInspectionData] = useState<InspectionData>({
@@ -344,7 +351,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   });
 
   const clientScheduledMovements = useMemo(() => {
-    if (!isMounted || !selectedClient) return [];
+    if (!isMounted || !selectedClient || !upcomingFrom || !upcomingTo) return [];
     const items: any[] = [];
     const scheduledJobs = jobs.filter(j => j.clientId === id && j.status === 'scheduled');
     
@@ -386,7 +393,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }, [jobs, selectedClient, upcomingFrom, upcomingTo, isMounted, id, workPlans]);
 
   const clientCompletedMovements = useMemo(() => {
-    if (!isMounted || !selectedClient) return [];
+    if (!isMounted || !selectedClient || !completedFrom || !completedTo) return [];
     const items: any[] = [];
     const scheduledJobs = jobs.filter(j => j.clientId === id && j.status === 'scheduled');
     
