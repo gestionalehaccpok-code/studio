@@ -1,8 +1,7 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings, KanbanColumn } from '@/lib/types';
+import { Service, Category, DocumentCategory, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings, KanbanColumn } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -11,6 +10,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 interface ServicesContextType {
   services: Service[];
   categories: Category[];
+  documentCategories: DocumentCategory[];
   inspectionSettings: InspectionSettings;
   checklistTemplates: ChecklistTemplate[];
   paymentSettings: PaymentSettings;
@@ -23,6 +23,9 @@ interface ServicesContextType {
   addCategory: (category: Category) => void;
   updateCategory: (id: string, category: Category) => void;
   deleteCategory: (id: string) => void;
+  addDocumentCategory: (category: DocumentCategory) => void;
+  updateDocumentCategory: (id: string, category: DocumentCategory) => void;
+  deleteDocumentCategory: (id: string) => void;
   addChecklistTemplate: (template: ChecklistTemplate) => void;
   updateChecklistTemplate: (id: string, template: ChecklistTemplate) => void;
   deleteChecklistTemplate: (id: string) => void;
@@ -88,6 +91,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
 
   const servicesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'services'), [firestore, authUser]);
   const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
+  const docCategoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'document_categories'), [firestore, authUser]);
   const templatesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'checklist_templates'), [firestore, authUser]);
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
   const paymentRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'payment_settings'), [firestore, authUser]);
@@ -96,6 +100,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
 
   const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
+  const { data: documentCategories, isLoading: isLoadingDocCategories } = useCollection<DocumentCategory>(docCategoriesQuery);
   const { data: checklistTemplates, isLoading: isLoadingTemplates } = useCollection<ChecklistTemplate>(templatesQuery);
   const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
   const { data: paymentSettingsData, isLoading: isLoadingPayment } = useDoc<PaymentSettings>(paymentRef);
@@ -173,6 +178,43 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const deleteCategory = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', id);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
+  };
+
+  const addDocumentCategory = (category: DocumentCategory) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'document_categories', category.id);
+    const cleanData = JSON.parse(JSON.stringify(category));
+    setDoc(docRef, cleanData).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: cleanData,
+      }));
+    });
+  };
+
+  const updateDocumentCategory = (id: string, category: DocumentCategory) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'document_categories', id);
+    const cleanUpdates = JSON.parse(JSON.stringify(category));
+    updateDoc(docRef, cleanUpdates).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: cleanUpdates,
+      }));
+    });
+  };
+
+  const deleteDocumentCategory = (id: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'document_categories', id);
     deleteDoc(docRef).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
@@ -270,12 +312,13 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail || isLoadingTemplates || isLoadingCompany;
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingDocCategories || isLoadingSettings || isLoadingPayment || isLoadingMail || isLoadingTemplates || isLoadingCompany;
 
   return (
     <ServicesContext.Provider value={{ 
       services: services || [], 
       categories: categories || [], 
+      documentCategories: documentCategories || [],
       inspectionSettings, 
       checklistTemplates: checklistTemplates || [],
       paymentSettings,
@@ -288,6 +331,9 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       addCategory, 
       updateCategory, 
       deleteCategory,
+      addDocumentCategory,
+      updateDocumentCategory,
+      deleteDocumentCategory,
       addChecklistTemplate,
       updateChecklistTemplate,
       deleteChecklistTemplate,

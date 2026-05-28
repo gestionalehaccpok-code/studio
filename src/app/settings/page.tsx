@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown, Building2, Globe, Landmark, Upload, Loader2, Image as ImageIcon } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown, Building2, Globe, Landmark, Upload, Loader2, Image as ImageIcon, FileText } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from "@/lib/types";
+import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, DocumentCategory, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +32,7 @@ export default function SettingsPage() {
   const { 
     services, 
     categories, 
+    documentCategories,
     inspectionSettings, 
     checklistTemplates,
     paymentSettings,
@@ -44,6 +44,9 @@ export default function SettingsPage() {
     addCategory, 
     updateCategory, 
     deleteCategory, 
+    addDocumentCategory,
+    updateDocumentCategory,
+    deleteDocumentCategory,
     addChecklistTemplate,
     updateChecklistTemplate,
     deleteChecklistTemplate,
@@ -163,6 +166,12 @@ export default function SettingsPage() {
 
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newSubcategoryName, setNewSubcategoryName] = useState<Record<string, string>>({});
+
+  // Document Categories States
+  const [newDocCategoryName, setNewDocCategoryName] = useState("");
+  const [newDocSubcategoryName, setNewDocSubcategoryName] = useState<Record<string, string>>({});
+  const [docCategoryToRename, setDocCategoryToRename] = useState<DocumentCategory | null>(null);
+  const [renamedDocCategoryName, setRenamedDocCategoryName] = useState("");
 
   const handleSaveService = () => {
     if (!serviceForm.name || !serviceForm.type) return;
@@ -342,6 +351,58 @@ export default function SettingsPage() {
     }
   };
 
+  const handleAddDocCategory = () => {
+    if (!newDocCategoryName.trim()) return;
+    const newCat: DocumentCategory = {
+      id: `dcat-${Date.now()}`,
+      name: newDocCategoryName.trim(),
+      subcategories: []
+    };
+    addDocumentCategory(newCat);
+    setNewDocCategoryName("");
+    toast({ title: "Categoria Documenti Aggiunta" });
+  };
+
+  const handleRemoveDocCategory = (id: string) => {
+    deleteDocumentCategory(id);
+    toast({ title: "Categoria Documenti Rimossa" });
+  };
+
+  const handleOpenDocRename = (cat: DocumentCategory) => {
+    setDocCategoryToRename(cat);
+    setRenamedDocCategoryName(cat.name);
+  };
+
+  const handleSaveDocRename = () => {
+    if (!docCategoryToRename || !renamedDocCategoryName.trim()) return;
+    updateDocumentCategory(docCategoryToRename.id, { ...docCategoryToRename, name: renamedDocCategoryName.trim() });
+    setDocCategoryToRename(null);
+    setRenamedDocCategoryName("");
+    toast({ title: "Categoria Documenti Aggiornata" });
+  };
+
+  const handleAddDocSubcategory = (catId: string) => {
+    const subName = newDocSubcategoryName[catId];
+    if (!subName?.trim()) return;
+    
+    const cat = documentCategories.find(c => c.id === catId);
+    if (cat) {
+      const updatedCat = { ...cat, subcategories: [...cat.subcategories, subName.trim()] };
+      updateDocumentCategory(catId, updatedCat);
+      setNewDocSubcategoryName({ ...newDocSubcategoryName, [catId]: "" });
+      toast({ title: "Sottocategoria Documenti Aggiunta" });
+    }
+  };
+
+  const handleRemoveDocSubcategory = (catId: string, subIdx: number) => {
+    const cat = documentCategories.find(c => c.id === catId);
+    if (cat) {
+      const updatedCat = { ...cat, subcategories: cat.subcategories.filter((_, i) => i !== subIdx) };
+      updateDocumentCategory(catId, updatedCat);
+      toast({ title: "Sottocategoria Documenti Rimossa" });
+    }
+  };
+
   const handleAddAnalysis = (type: keyof InspectionSettings) => {
     const input = document.getElementById(`add-${type}`) as HTMLInputElement;
     const val = input?.value.trim();
@@ -418,6 +479,9 @@ export default function SettingsPage() {
             </TabsTrigger>
             <TabsTrigger value="catalog" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ShieldCheck className="h-4 w-4" /> Catalogo Servizi
+            </TabsTrigger>
+            <TabsTrigger value="doc_mgmt" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <FileText className="h-4 w-4" /> Gestione Documenti
             </TabsTrigger>
             <TabsTrigger value="checklists" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ListTodo className="h-4 w-4" /> Checklist Operative
@@ -749,6 +813,93 @@ export default function SettingsPage() {
                         </Card>
                       );
                     })}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="doc_mgmt" className="animate-in fade-in-50 duration-500">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <Card className="border-none shadow-sm h-fit">
+                <CardHeader className="bg-white border-b">
+                  <CardTitle className="text-lg font-bold flex items-center gap-2">
+                    <Tag className="h-5 w-5 text-primary" /> Categorie Documenti
+                  </CardTitle>
+                  <CardDescription>Crea e gestisci le categorie principali per l'archiviazione documentale.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 space-y-6">
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Nuova categoria documenti..." 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
+                      value={newDocCategoryName || ""}
+                      onChange={e => setNewDocCategoryName(e.target.value)}
+                    />
+                    <Button onClick={handleAddDocCategory} className="h-11 w-11 p-0 rounded-xl">
+                      <Plus className="h-5 w-5" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    {documentCategories.map(cat => (
+                      <Card key={cat.id} className="border-none shadow-sm bg-slate-50/50 p-6 rounded-3xl group">
+                        <div className="flex items-center justify-between mb-4">
+                          {docCategoryToRename?.id === cat.id ? (
+                            <div className="flex gap-2 flex-1">
+                              <Input 
+                                autoFocus
+                                className="h-10 text-xs font-bold" 
+                                value={renamedDocCategoryName || ""}
+                                onChange={e => setRenamedDocCategoryName(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleSaveDocRename()}
+                              />
+                              <Button size="sm" className="h-10 px-4" onClick={handleSaveDocRename}><Check className="h-4 w-4" /></Button>
+                              <Button variant="ghost" size="sm" className="h-10 px-4" onClick={() => setDocCategoryToRename(null)}><X className="h-4 w-4" /></Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 flex-1">
+                              <span className="font-black text-sm uppercase text-slate-800">{cat.name}</span>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDocRename(cat)}>
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveDocCategory(cat.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        
+                        <div className="space-y-3">
+                          <Label className="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">Sottocategorie Documentali</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {cat.subcategories.map((sub, i) => (
+                              <Badge key={i} variant="secondary" className="bg-white border-slate-200 text-[10px] font-bold uppercase gap-2 py-1 px-3">
+                                {sub}
+                                <X className="h-3 w-3 cursor-pointer hover:text-red-500" onClick={() => handleRemoveDocSubcategory(cat.id, i)} />
+                              </Badge>
+                            ))}
+                          </div>
+                          <div className="flex gap-2 pt-2">
+                            <Input 
+                              placeholder="Agg. sottocategoria..." 
+                              className="h-10 text-[11px] rounded-xl bg-white border-none shadow-sm"
+                              value={newDocSubcategoryName[cat.id] || ""}
+                              onChange={e => setNewDocSubcategoryName({ ...newDocSubcategoryName, [cat.id]: e.target.value })}
+                              onKeyDown={e => e.key === 'Enter' && handleAddDocSubcategory(cat.id)}
+                            />
+                            <Button variant="outline" size="icon" className="h-10 w-10 p-0 shrink-0 rounded-xl" onClick={() => handleAddDocSubcategory(cat.id)}>
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                    {documentCategories.length === 0 && (
+                      <div className="py-12 text-center bg-slate-50/50 border-2 border-dashed rounded-3xl text-slate-400">
+                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                        <p className="text-[10px] font-black uppercase tracking-widest">Nessuna categoria documenti configurata</p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

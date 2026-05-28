@@ -1,4 +1,3 @@
-
 export type UserRole = 'superadmin' | 'capo area' | 'consulente' | 'ufficio';
 
 export interface User {
@@ -433,6 +432,12 @@ export interface KanbanColumn {
 }
 
 export interface Category {
+  id: string;
+  name: string;
+  subcategories: string[];
+}
+
+export interface DocumentCategory {
   id: string;
   name: string;
   subcategories: string[];
