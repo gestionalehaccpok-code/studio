@@ -169,7 +169,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { reports, addReport, updateReport } = useInspections();
   const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
-  const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, inspectionSettings, checklistTemplates } = useServices();
+  const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, inspectionSettings, checklistTemplates, documentCategories } = useServices();
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -180,6 +180,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [formData, setFormData] = useState<Partial<Client>>({});
   const [activeTab, setActiveTab] = useState("scadenzario");
   
+  // Documenti Aziendali State
+  const [docSearch, setDocSearch] = useState("");
+  const [isUploadDocModalOpen, setIsUploadDocModalOpen] = useState(false);
+  const [uploadCategory, setUploadCategory] = useState("");
+  const [uploadSubcategory, setUploadSubcategory] = useState("");
+  const [uploadExpiry, setUploadExpiry] = useState("");
+  const [uploadHasNoExpiry, setUploadHasNoExpiry] = useState(false);
+  const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([]);
+  const [isUploadingDocs, setIsUploadingDocs] = useState(false);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -204,6 +214,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     return reports.filter(r => r.clientId === id);
   }, [reports, id]);
 
+  const filteredDocs = useMemo(() => {
+    if (!selectedClient?.documents) return [];
+    const term = docSearch.toLowerCase().trim();
+    return selectedClient.documents.filter(d => 
+      d.name.toLowerCase().includes(term) || 
+      d.category.toLowerCase().includes(term) ||
+      (d.subcategory || "").toLowerCase().includes(term)
+    ).sort((a,b) => b.uploadedAt.localeCompare(a.uploadedAt));
+  }, [selectedClient?.documents, docSearch]);
+
   useEffect(() => {
     if (selectedClient) setFormData({ ...selectedClient });
   }, [selectedClient]);
@@ -212,6 +232,42 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!formData.name || !selectedClient) return;
     updateClient(selectedClient.id, JSON.parse(JSON.stringify(formData)));
     toast({ title: "Anagrafica Aggiornata" });
+  };
+
+  const handleUploadDocs = async () => {
+    if (!selectedClient || selectedDocFiles.length === 0 || !uploadCategory) return;
+    setIsUploadingDocs(true);
+    try {
+      const newDocs: ClientDocument[] = [];
+      for (const file of selectedDocFiles) {
+        const path = `clients/${selectedClient.id}/documents/${Date.now()}_${file.name}`;
+        const url = await uploadFileToStorage(storage, file, path);
+        newDocs.push({
+          id: `DOC-${Date.now()}-${Math.random()}`,
+          name: file.name,
+          size: (file.size / 1024).toFixed(1) + " KB",
+          url,
+          uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'),
+          category: uploadCategory,
+          subcategory: uploadSubcategory,
+          expiryDate: uploadHasNoExpiry ? undefined : uploadExpiry,
+          hasNoExpiry: uploadHasNoExpiry
+        } as ClientDocument);
+      }
+      const currentDocs = selectedClient.documents || [];
+      updateClient(selectedClient.id, { documents: [...currentDocs, ...newDocs] });
+      toast({ title: "Documenti Caricati", description: `Aggiunti ${newDocs.length} documenti.` });
+      setIsUploadDocModalOpen(false);
+      setSelectedDocFiles([]);
+      setUploadCategory("");
+      setUploadSubcategory("");
+      setUploadExpiry("");
+      setUploadHasNoExpiry(false);
+    } catch (err) {
+      toast({ title: "Errore Caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingDocs(false);
+    }
   };
 
   const [selectedMovementIds, setSelectedMovementIds] = useState<string[]>([]);
@@ -686,6 +742,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl overflow-x-auto">
             <TabsTrigger value="info" className="rounded-lg gap-2 font-bold px-6">Anagrafica</TabsTrigger>
+            <TabsTrigger value="documenti" className="rounded-lg gap-2 font-bold px-6">Documenti Aziendali</TabsTrigger>
             <TabsTrigger value="scadenzario" className="rounded-lg gap-2 font-bold px-6">Scadenzario</TabsTrigger>
             <TabsTrigger value="contratti" className="rounded-lg gap-2 font-bold px-6">Contratti</TabsTrigger>
             <TabsTrigger value="verbali" className="rounded-lg gap-2 font-bold px-6">Verbali Ispezione</TabsTrigger>
@@ -693,6 +750,91 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
           <TabsContent value="info" className="animate-in fade-in-50 duration-500">
             <Card className="border-none shadow-sm"><CardContent className="p-10"><ClientForm formData={formData} setFormData={setFormData} isEdit /></CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="documenti" className="space-y-6 animate-in fade-in-50 duration-500">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  placeholder="Cerca tra i documenti..." 
+                  className="pl-9 h-11 rounded-xl bg-white border-none shadow-sm"
+                  value={docSearch}
+                  onChange={e => setDocSearch(e.target.value)}
+                />
+              </div>
+              <Button onClick={() => setIsUploadDocModalOpen(true)} className="rounded-xl h-11 px-6 gap-2">
+                <Upload className="h-4 w-4" /> Carica Documenti
+              </Button>
+            </div>
+
+            <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader className="bg-slate-50/50">
+                    <TableRow>
+                      <TableHead className="font-bold uppercase text-[10px] pl-6">Documento</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Categoria / Sottocategoria</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Data Caricamento</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Scadenza</TableHead>
+                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredDocs.map(doc => {
+                      const expired = !doc.hasNoExpiry && doc.expiryDate && isBefore(parseISO(doc.expiryDate), startOfDay(new Date()));
+                      return (
+                        <TableRow key={doc.id} className={cn("hover:bg-slate-50/50 h-16 group transition-colors", expired && "bg-red-50/30")}>
+                          <TableCell className="pl-6">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 bg-slate-100 rounded-lg text-slate-500">
+                                <FileText className="h-4 w-4" />
+                              </div>
+                              <span className="font-bold text-xs text-slate-700 truncate max-w-[200px]">{doc.name}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="text-[10px] font-black uppercase text-primary">{doc.category}</span>
+                              <span className="text-[9px] font-bold text-slate-400 uppercase">{doc.subcategory || '—'}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-[10px] font-bold text-slate-500">{doc.uploadedAt}</TableCell>
+                          <TableCell>
+                            {doc.hasNoExpiry ? (
+                              <Badge variant="outline" className="bg-slate-50 text-slate-400 border-none text-[8px] font-black uppercase">Senza Scadenza</Badge>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className={cn("text-[10px] font-black", expired ? "text-red-600" : "text-slate-600")}>
+                                  {doc.expiryDate ? formatDisplayDate(doc.expiryDate) : '—'}
+                                </span>
+                                {expired && <AlertTriangle className="h-3 w-3 text-red-600" />}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right pr-6">
+                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(doc.url, '_blank')}><Eye className="h-4 w-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
+                                const nextDocs = selectedClient.documents?.filter(d => d.id !== doc.id) || [];
+                                updateClient(selectedClient.id, { documents: nextDocs });
+                                if (doc.url.includes('firebasestorage')) deleteFileFromStorage(storage, doc.url);
+                                toast({ title: "Documento eliminato" });
+                              }}><Trash2 className="h-4 w-4" /></Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {filteredDocs.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">Nessun documento trovato.</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="scadenzario" className="space-y-12 animate-in fade-in-50 duration-500">
@@ -1006,7 +1148,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-10"><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8"><div className="space-y-6"><RadioGroup value={wizardContractData.adjustmentType || 'none'} onValueChange={(v:any)=>setWizardContractData({...wizardContractData, adjustmentType:v})} className="grid grid-cols-3 gap-4"><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", wizardContractData.adjustmentType==='none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", wizardContractData.adjustmentType==='discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", wizardContractData.adjustmentType==='surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div></RadioGroup>{wizardContractData.adjustmentType!=='none' && (<div className="space-y-3 animate-in slide-in-from-top-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label><Input type="number" value={wizardContractData.adjustmentPercentage||0} onChange={e=>setWizardContractData({...wizardContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}<Separator /><div className="space-y-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={wizardContractData.initialPayment||0} onChange={e=>setWizardContractData({...wizardContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={wizardContractData.paymentMethod||"bonifico"} onValueChange={v=>setWizardContractData({...wizardContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem><SelectItem value="incassato_consulente">Incassato Consulente</SelectItem></SelectContent></Select></div>{wizardContractData.paymentMethod === 'pagamento_rateale' && (<div className="grid grid-cols-2 gap-4 animate-in fade-in"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">N. Rate</Label><Select value={wizardContractData.installmentsCount?.toString()||"2"} onValueChange={v=>setWizardContractData({...wizardContractData, installmentsCount:parseInt(v)})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,5,6,7,8,9,10,11,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>))}</SelectContent></Select></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Prima Rata</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={wizardContractData.firstInstallmentDate||""} onChange={e=>setWizardContractData({...wizardContractData, firstInstallmentDate:e.target.value})} /></div></div>)}</div></div></Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p><div className="space-y-8"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{financialSummary.taxable.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{financialSummary.vat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center py-4 border-b border-white/20"><p className="text-xs font-black uppercase">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{financialSummary.grandTotal.toLocaleString('it-IT')}</p></div>{wizardContractData.paymentMethod === 'pagamento_rateale' && wizardInstallments.length > 0 && (<div className="space-y-3 pt-4"><p className="text-[10px] font-black uppercase opacity-50 tracking-widest">Piano Rateale Stimato</p><div className="grid grid-cols-2 gap-y-2 gap-x-6">{wizardInstallments.map((inst, i)=>(<div key={i} className="flex justify-between text-[11px] font-bold border-b border-white/10 pb-1"><span>{inst.date}</span><span>€{inst.amount.toLocaleString('it-IT')}</span></div>))}</div></div>)}</div></div></div></div></ScrollArea>
               )}
               {wizardStep === 6 && (
-                <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full h-12"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg uppercase text-xs" onClick={async () => {
+                <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg uppercase text-xs" onClick={async () => {
                         const targetEmail = selectedClient.email; const targetPhone = selectedClient.phone; const code = Math.floor(100000 + Math.random() * 900000).toString(); setRandomOtp(code); setOtpSent(true);
                         const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
                         if (signatureMethod === 'otp') window.open(`https://wa.me/${targetPhone?.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
@@ -1104,19 +1246,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.tamponi.map((t, i) => (
-                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-blue-200 text-blue-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Acqua</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.prelieviAcqua.map((w, i) => (
-                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-3 gap-4"><div><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div><Label className="text-[10px] font-black uppercase">Temp.</Label><Input type="number" step="0.1" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none text-blue-600 font-bold" /></div><div><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></div><div className="grid grid-cols-3 gap-4"><div><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div><Label className="text-[10px] font-black uppercase">Temp.</Label><Input type="number" step="0.1" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none text-blue-600 font-bold" /></div><div><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-orange-600 tracking-widest flex items-center gap-2"><Pizza className="h-5 w-5" /> Matrici Alimentari ({inspectionData.prelieviAlimenti.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-orange-200 text-orange-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Alimento</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.prelieviAlimenti.map((a, i) => (
-                          <Card key={a.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.alimenti.map(al => <SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={a.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.alimenti.map(al => <SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>)}</SelectContent></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                     </div>
@@ -1157,6 +1299,70 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                <Button variant="ghost" onClick={()=>reportStep > 1 ? setReportStep(reportStep-1) : setIsReportWizardOpen(false)} className="font-bold h-12 px-8 rounded-xl">{reportStep===1 ? "Annulla" : "Indietro"}</Button>
                <Button onClick={()=>reportStep < 5 ? setReportStep(reportStep+1) : handleFinalizeReport()} disabled={(reportStep === 5 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{reportStep===5 ? "Finalizza Verbale" : "Avanti"} <ChevronRight className="h-6 w-6" /></Button>
              </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Caricamento Documenti Aziendali */}
+        <Dialog open={isUploadDocModalOpen} onOpenChange={setIsUploadDocModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Upload className="h-8 w-8" /></div>
+                <DialogTitle className="text-2xl font-black">Carica Documenti</DialogTitle>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6">
+              <div className="grid grid-cols-1 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Categoria Documento</Label>
+                  <Select value={uploadCategory} onValueChange={(v) => { setUploadCategory(v); setUploadSubcategory(""); }}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                    <SelectContent>
+                      {documentCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Sottocategoria</Label>
+                  <Select value={uploadSubcategory} onValueChange={setUploadSubcategory} disabled={!uploadCategory}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                    <SelectContent>
+                      {documentCategories.find(c => c.name === uploadCategory)?.subcategories.map((s, i) => (
+                        <SelectItem key={i} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-4 pt-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data di Scadenza</Label>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="no-expiry" checked={uploadHasNoExpiry} onCheckedChange={(v) => setUploadHasNoExpiry(!!v)} />
+                      <Label htmlFor="no-expiry" className="text-[10px] font-black uppercase cursor-pointer">Senza scadenza</Label>
+                    </div>
+                  </div>
+                  {!uploadHasNoExpiry && (
+                    <Input type="date" value={uploadExpiry} onChange={e => setUploadExpiry(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
+                  )}
+                </div>
+                <div className="space-y-2 pt-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Seleziona File (PDF)</Label>
+                  <Input 
+                    type="file" 
+                    multiple 
+                    accept=".pdf" 
+                    className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold cursor-pointer"
+                    onChange={e => setSelectedDocFiles(Array.from(e.target.files || []))}
+                  />
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsUploadDocModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleUploadDocs} disabled={isUploadingDocs || selectedDocFiles.length === 0 || !uploadCategory} className="font-black px-10 h-12 rounded-xl shadow-lg">
+                {isUploadingDocs ? <Loader2 className="h-4 w-4 animate-spin" /> : "Carica File"}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

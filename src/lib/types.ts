@@ -77,6 +77,7 @@ export interface ClientDocument {
   url: string;
   uploadedAt: string;
   category: string;
+  subcategory?: string;
   section?: 'haccp' | 'sicurezza' | 'generale';
   expiryDate?: string;
   hasNoExpiry?: boolean;
