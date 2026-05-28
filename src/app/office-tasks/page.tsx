@@ -41,6 +41,7 @@ import {
   Layers, 
   Paperclip, 
   MessageSquare, 
+  MessageCircle,
   History, 
   CheckCircle, 
   Download, 
@@ -67,7 +68,8 @@ import {
   Receipt,
   CalendarDays,
   CreditCard,
-  CornerDownRight
+  CornerDownRight,
+  Percent
 } from "lucide-react";
 import { 
   Table, 
@@ -320,16 +322,23 @@ export default function OfficeTasksPage() {
     const adjPerc = contract.adjustmentPercentage || 0;
     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
 
+    let totalTaxable = 0;
     let totalVat = 0;
+
     items.forEach(item => {
       const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
-      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
-      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+        : (item.qty || 1);
+      
+      const itemBase = item.price * billableCount;
+      const itemAdjustedTaxable = itemBase * adjFactor;
+      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+      totalTaxable += itemAdjustedTaxable;
+      totalVat += itemVat;
     });
 
-    return (contract.value || 0) + totalVat;
+    return totalTaxable + totalVat;
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
@@ -1781,7 +1790,6 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Colonne Kanban */}
         <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1818,7 +1826,6 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Template Checklist */}
         <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1850,7 +1857,6 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Integrazione Pratica */}
         <Dialog open={isIntegrationModalOpen} onOpenChange={setIsIntegrationModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-blue-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><MessageCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Integra Pratica</DialogTitle><p className="text-[10px] font-bold text-blue-600 uppercase">Aggiungi commenti o allegati alla lavorazione</p></div></div></DialogHeader>
