@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -61,7 +60,11 @@ import {
   Paperclip,
   CalendarRange,
   Infinity as InfinityIcon,
-  PlayCircle
+  PlayCircle,
+  ListChecks,
+  MessageCircle,
+  ShieldCheck,
+  CornerDownRight
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -74,7 +77,7 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useUser, useStorage } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Client, ClientDocument, InspectionReport, Contract, ContractLineItem, InspectionData, ChecklistItem, TraineeInfo, Installment, Service } from "@/lib/types";
+import { Client, ClientDocument, InspectionReport, Contract, ContractLineItem, InspectionData, ChecklistItem, TraineeInfo, Installment, Service, IntegrationEntry, ResolutionEntry } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +89,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, isBefore } from "date-fns";
 import { cn } from "@/lib/utils";
-import { uploadFileToStorage } from "@/lib/storage-utils";
+import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -139,7 +142,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
   const { clients, updateClient } = useClients();
   const { jobs, updateJob, addJob } = useJobs();
-  const { reports, addReport } = useInspections();
+  const { reports, addReport, updateReport } = useInspections();
   const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
   const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, inspectionSettings } = useServices();
@@ -180,6 +183,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   useEffect(() => {
     if (selectedClient) setFormData({ ...selectedClient });
   }, [selectedClient]);
+
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) {
+        const parts = dateStr.split('-');
+        if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
+        return dateStr;
+      }
+      return dateStr;
+    } catch (e) { return dateStr; }
+  };
 
   const handleSaveClient = () => {
     if (!formData.name || !selectedClient) return;
@@ -224,6 +239,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
+
+  // Suspension States
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [suspensionReason, setSuspensionReason] = useState("");
+  const [targetSuspensionItem, setTargetSuspensionItem] = useState<any>(null);
+
+  // Resolution States
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
+  const [resolveMessage, setResolveMessage] = useState("");
+  const [resolveFiles, setResolveFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isResolving, setIsResolving] = useState(false);
+  const [targetResolveItem, setTargetResolveItem] = useState<any>(null);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   // Rectification Modal State
   const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
@@ -402,7 +430,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   };
 
   const handleSaveManagement = () => {
-    if (!selectedManageItem) return;
+    if (!selectedManageItem || !currentUserProfile) return;
+
+    if (newStatus === 'suspended') {
+      setTargetSuspensionItem(selectedManageItem);
+      setIsSuspensionModalOpen(true);
+      return;
+    }
+
     const job = jobs.find(j => j.id === selectedManageItem.jobId);
     if (!job || !job.items) return;
 
@@ -461,6 +496,129 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
     toast({ title: "Scadenza Aggiornata" });
+  };
+
+  const handleConfirmSuspension = () => {
+    if (!targetSuspensionItem || !suspensionReason.trim() || !currentUserProfile) return;
+    const job = jobs.find(j => j.id === targetSuspensionItem.jobId);
+    if (!job || !job.items) return;
+
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    const itemIdx = targetSuspensionItem.itemIndex;
+    nextItems[itemIdx] = { 
+      ...nextItems[itemIdx], 
+      status: 'suspended', 
+      suspensionInfo: { 
+        reason: suspensionReason.trim(), 
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'), 
+        authorId: currentUserProfile.id 
+      } 
+    };
+
+    updateJob(job.id, { items: nextItems });
+    
+    const client = clients.find(c => c.id === job.clientId);
+    addNotification({
+      title: "Sospensione Lavorazione",
+      message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionReason.trim()}`,
+      type: 'suspension',
+      metadata: {
+        contractId: job.id,
+        clientId: job.clientId,
+        clientName: client?.name,
+        reason: suspensionReason.trim(),
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        consultantId: job.createdBy
+      }
+    });
+
+    setIsSuspensionModalOpen(false);
+    setIsManageModalOpen(false);
+    setSuspensionReason("");
+    setTargetSuspensionItem(null);
+    toast({ title: "Sospensione Registrata" });
+  };
+
+  const handleResolveFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolveFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setResolveFiles(newList);
+  };
+
+  const handleConfirmResolution = async () => {
+    if (!targetResolveItem || !resolveMessage.trim() || !currentUserProfile) return;
+    const contractId = targetResolveItem.jobId;
+
+    setIsResolving(true);
+    try {
+      const job = jobs.find(j => j.id === contractId);
+      if (!job) throw new Error("Contratto non trovato");
+
+      const uploadedFiles = [];
+      for (const item of resolveFiles) {
+        const path = `contracts/${contractId}/resolutions/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedFiles.push({ name: item.name, size: item.size, url });
+      }
+
+      const resolution: ResolutionEntry = {
+        id: `RES-${Date.now()}`,
+        message: resolveMessage.trim(),
+        files: uploadedFiles,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
+      };
+
+      const nextItems = (job.items || []).map((it, idx) => {
+        if (idx === targetResolveItem.itemIndex) return { ...it, status: 'pending' as const };
+        return it;
+      });
+
+      const nextResolutions = [...(job.resolutions || []), resolution];
+
+      updateJob(contractId, { 
+        items: nextItems, 
+        resolutions: nextResolutions
+      });
+
+      toast({ title: "Sospensione Risolta" });
+      setIsResolveModalOpen(false);
+      setResolveMessage("");
+      setResolveFiles([]);
+      setTargetResolveItem(null);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile caricare i file di risoluzione.", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const handleDeleteIntegration = (contractId: string, integrationId: string) => {
+    if (!isAdminOrOffice) return;
+    const job = jobs.find(j => j.id === contractId);
+    if (!job) return;
+    const nextInt = (job.integrations || []).filter(i => i.id !== integrationId);
+    updateJob(contractId, { integrations: nextInt });
+    toast({ title: "Integrazione Rimossa" });
+  };
+
+  const handleDeleteResolution = (contractId: string, resolutionId: string) => {
+    if (!isAdminOrOffice) return;
+    const job = jobs.find(j => j.id === contractId);
+    if (!job) return;
+    const nextRes = (job.resolutions || []).filter(r => r.id !== resolutionId);
+    updateJob(contractId, { resolutions: nextRes });
+    toast({ title: "Risoluzione Rimossa" });
   };
 
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -908,11 +1066,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <div className="space-y-4">
                       <div className="flex items-center gap-3 px-2"><div className={cn("p-2 rounded-lg", color)}><Icon className="h-5 w-5" /></div><h3 className="text-lg font-black uppercase tracking-tight">{title} ({items.length})</h3></div>
                       <div className="grid grid-cols-1 gap-3">{items.map((m:any) => (
-                        <Card key={m.uniqueId} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-2xl flex items-center justify-between group">
+                        <Card key={m.uniqueId} className={cn("p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-2xl flex items-center justify-between group", m.status === 'suspended' && "bg-orange-50/50 ring-1 ring-orange-200")}>
                           <div className="flex items-center gap-6 flex-1">
                             <Checkbox checked={m.uniqueId && selectedMovementIds.includes(m.uniqueId)} onCheckedChange={(v) => setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id => id !== m.uniqueId))} className="h-6 w-6 rounded-lg border-2" />
                             <div className="flex-1">
-                              <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
+                                {m.status === 'suspended' && <Badge className="bg-orange-600 text-[8px] h-4 uppercase font-black">Sospeso</Badge>}
+                              </div>
                               {m.traineeName && (
                                 <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase mt-1">
                                   <Users className="h-3 w-3" /> Corsista: {m.traineeName}
@@ -925,13 +1086,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               )}
                               <div className="flex items-center gap-4 mt-2">
                                 <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase">
-                                  <Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.deadline), 'dd-MM-yyyy')}
+                                  <Calendar className="h-3 w-3" /> Scadenza: {formatDisplayDate(m.deadline)}
                                 </p>
                                 <span className="text-[10px] font-black text-slate-400 uppercase">Valore: €{m.price?.toLocaleString('it-IT')}</span>
                               </div>
                             </div>
                           </div>
                           <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {m.status === 'suspended' && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-10 w-10 text-green-600 hover:bg-green-50 animate-pulse" 
+                                onClick={() => { setTargetResolveItem(m); setIsResolveModalOpen(true); }} 
+                                title="Risolvi Sospensione"
+                              >
+                                <PlayCircle className="h-5 w-5" />
+                              </Button>
+                            )}
                             {m.status === 'pending' && (
                               <Button variant="ghost" size="icon" className="h-10 w-10 text-purple-600 hover:bg-purple-50" onClick={() => setItemToPlan(m)} title="Pianifica Intervento"><CalendarPlus className="h-5 w-5" /></Button>
                             )}
@@ -983,7 +1155,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <Badge variant="outline" className={cn("text-[8px] font-black uppercase px-2 h-4 border-none", m.status === 'completed' ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600")}>{m.status === 'completed' ? 'ESEGUITO' : 'NON RINNOVATO'}</Badge>
                             </div>
                             <div className="flex items-center gap-4 mt-2">
-                              <p className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 uppercase"><CheckCircle className="h-3 w-3" /> {m.status === 'completed' ? 'Evaso il:' : 'Chiuso il:'} {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p>
+                              <p className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 uppercase"><CheckCircle className="h-3 w-3" /> {m.status === 'completed' ? 'Evaso il:' : 'Chiuso il:'} {formatDisplayDate(m.deadline)}</p>
                               <span className="text-[10px] font-black text-slate-400 uppercase">Prezzo: €{m.price?.toLocaleString('it-IT')}</span>
                             </div>
                           </div>
@@ -1013,7 +1185,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{clientReports.map(r => (
                 <Card key={r.id} className="p-6 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-[2rem] flex flex-col gap-6">
                   <div className="flex items-center justify-between"><div className="p-3 bg-slate-50 text-primary rounded-2xl border"><ClipboardCheck className="h-6 w-6" /></div><Badge variant="outline" className="text-8px] font-black uppercase">{r.status}</Badge></div>
-                  <div className="space-y-1"><p className="font-black text-sm text-slate-800 uppercase tracking-tighter">{r.id}</p><p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {r.date}</p></div>
+                  <div className="space-y-1"><p className="font-black text-sm text-slate-800 uppercase tracking-tighter">{r.id}</p><p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(r.date)}</p></div>
                   <div className="grid grid-cols-2 gap-2 mt-4">
                     <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10" onClick={() => router.push(`/inspections?client=${encodeURIComponent(selectedClient.name)}`)}><Settings2 className="h-4 w-4" /> Gestione</Button>
                     <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 border-primary text-primary" onClick={() => setViewingReport(r)}><Eye className="h-4 w-4" /> Anteprima</Button>
@@ -1156,7 +1328,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                         <Badge variant="outline" className="text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                         {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                       </div>
-                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate || '—'})</p>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({formatDisplayDate(t.birthDate)})</p>
                                       <div className="flex gap-3 mt-1">
                                         {t.email && <span className="text-[8px] font-medium text-primary lowercase flex items-center gap-1"><Mail className="h-2 w-2" /> {t.email}</span>}
                                         {t.phone && <span className="text-[8px] font-medium text-slate-500 flex items-center gap-1"><Phone className="h-2 w-2" /> {t.phone}</span>}
@@ -1269,7 +1441,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Wizard Nuovo Verbale da Scadenzario - Allineato con inspections/page.tsx */}
+        {/* Wizard Nuovo Verbale da Scadenzario */}
         <Dialog open={isReportWizardOpen} onOpenChange={(open) => { setIsReportWizardOpen(open); if(!open) resetReportWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1577,13 +1749,27 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
                           </div>
                         </>
-                      ) : <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{selectedManageItem?.deadline}</p></div>}
+                      ) : <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{formatDisplayDate(selectedManageItem?.deadline)}</p></div>}
                     </div>
                   </div>
                   <div className="space-y-6">
                     <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Stato e Note</h4>
                     <div className="space-y-4">
-                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Stato Operativo</Label><Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}><SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem><SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem><SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito</SelectItem><SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem></SelectContent></Select></div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Stato Operativo</Label>
+                        <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
+                          <SelectTrigger className="h-11 rounded-xl font-bold">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem>
+                            <SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem>
+                            <SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito</SelectItem>
+                            <SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem>
+                            <SelectItem value="suspended" className="font-bold uppercase text-xs text-orange-600">Sospeso</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
@@ -1594,7 +1780,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
                       <div className="space-y-1"><Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label><p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p></div>
                       <div className="space-y-1"><Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label><p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p></div>
-                      <div className="space-y-1"><Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label><p className="text-xs font-medium uppercase text-slate-600">{selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                      <div className="space-y-1"><Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label><p className="text-xs font-medium uppercase text-slate-600">{selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? formatDisplayDate(selectedManageItem.traineeDetails.birthDate) : 'N/D'}</p></div>
                       <div className="space-y-1"><Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label><div className="flex flex-col gap-1 mt-1">{selectedManageItem.traineeDetails.email && (<span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase"><Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}</span>)}{selectedManageItem.traineeDetails.phone && (<span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600"><Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}</span>)}</div></div>
                     </div>
                   </div>
@@ -1602,6 +1788,47 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>{isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Modifiche</Button>}</DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Motivazione Sospensione */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Motivazione Blocco</DialogTitle></div></div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
+                <Textarea placeholder="Indica il motivo per cui la riga deve essere sospesa..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionReason} onChange={e=>setSuspensionReason(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionItem(null);}} className="font-black">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Conferma Sospensione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Risoluzione Sospensione */}
+        <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-green-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><PlayCircle className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle><p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {targetResolveItem?.jobId}</p></div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione e le indicazioni per la ripresa dei lavori..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolveMessage} onChange={e => setResolveMessage(e.target.value)} /></div>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleResolveFileChange} /></div>
+                <div className="grid grid-cols-1 gap-2">
+                  {resolveFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setResolveFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleConfirmResolution} disabled={!resolveMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1620,22 +1847,80 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <div className="flex-1 overflow-hidden flex flex-col">
               <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
                 <div className="px-8 border-b bg-white"><TabsList className="bg-transparent border-none p-0 h-14"><TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Informazioni Operative</TabsTrigger><TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Anteprima Documento</TabsTrigger></TabsList></div>
-                <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1"><div className="p-10 max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div></div></Card></div><div className="space-y-6"><h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>{selectedViewContract?.items?.map((item, idx) => (<Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden"><div className="p-6 bg-slate-50/50 flex items-center justify-between border-b"><div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div><Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge></div>{item.trainees && item.trainees.length > 0 && (<div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{item.trainees.map((t, tIdx) => (
+                <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1"><div className="p-10 max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? formatDisplayDate(selectedViewContract.startDate) : 'N/D'}</p></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div></div></Card></div><div className="space-y-6"><h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>{selectedViewContract?.items?.map((item, idx) => (<Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden"><div className="p-6 bg-slate-50/50 flex items-center justify-between border-b"><div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div><Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge></div>{item.trainees && item.trainees.length > 0 && (<div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{item.trainees.map((t, tIdx) => (
                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                       <div className="flex items-center justify-between">
                         <span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>
                         {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                       </div>
-                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</span></div>
-                    </div>))}</div></div>)}</Card>))}</div></div></ScrollArea></TabsContent>
-                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 w-full"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">Sede Legale: {companySettings.legalAddress}, {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />Email: {companySettings.email} - Web: {companySettings.website}</div></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1><p className="text-sm font-black text-primary uppercase tracking-widest">Protocollo: {selectedViewContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div></div><div className="grid grid-cols-2 gap-12 mb-12"><div className="space-y-3"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><div className="space-y-1"><p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p><p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p><p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p></div></div><div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>{(() => { const creator = users.find(u => u.id === selectedViewContract?.createdBy); return (<><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p></>); })()}</div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><div className="border rounded-xl overflow-hidden shadow-sm"><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead style={{ background: '#f8fafc' }}><tr><th style={{ textAlign: 'left', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Descrizione Servizio</th><th style={{ textAlign: 'center', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Qtà</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>IVA %</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Prezzo Un.</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Totale Riga</th></tr></thead><tbody>{selectedViewContract?.items?.map((item, idx) => { const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty; const adjType = selectedViewContract.adjustmentType || 'none'; const adjPerc = selectedViewContract.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const itemTaxable = (item.price * billableQty) * adjFactor; return (<tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}><td style={{ padding: '12px', fontSize: '11px', fontWeight: 'bold' }}>{item.name}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'center' }}>{item.qty}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>{item.taxRate ?? 22}%</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>€{item.price.toLocaleString('it-IT')}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right', fontWeight: 'bold', color: '#456BB8' }}>€{itemTaxable.toLocaleString('it-IT')}</td></tr>); })}</tbody></table></div></div><div className="grid grid-cols-2 gap-8 mb-16" style={{ pageBreakInside: 'avoid' }}><div className="space-y-4"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3><div className="p-4 bg-slate-50 rounded-xl border border-slate-200 shadow-inner"><p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>{selectedViewContract?.paymentMethod === 'bonifico' && (<div className="mt-2 space-y-1"><p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie {companySettings.name}</p><p className="text-xs font-mono font-bold text-primary">{companySettings.iban}</p></div>)}</div></div><div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end"><div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>Imponibile Lordo</span><span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span></div><div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>IVA Totale</span><span>{(() => { const adjType = selectedViewContract?.adjustmentType || 'none'; const adjPerc = selectedViewContract?.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const vats = (selectedViewContract?.items || []).reduce((acc, it) => { const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty; const itemTaxable = (it.price * billableCount) * adjFactor; return acc + (itemTaxable * (it.taxRate ?? 22) / 100); }, 0); return `€${vats.toLocaleString('it-IT')}`; })()}</span></div><div className="h-px bg-slate-200 my-2"></div><div className="flex justify-between text-lg font-black text-primary"><span>TOTALE CONTRATTO</span><span>{(() => { const taxable = selectedViewContract?.value || 0; const adjType = selectedViewContract?.adjustmentType || 'none'; const adjPerc = selectedViewContract?.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const vats = (selectedViewContract?.items || []).reduce((acc, it) => { const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty; const itemTaxable = (it.price * billableCount) * adjFactor; return acc + (itemTaxable * (it.taxRate ?? 22) / 100); }, 0); return `€${(taxable + vats).toLocaleString('it-IT')}`; })()}</span></div></div></div><div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200"><div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Il Committente (Sottoscrizione Digitale)</p>{selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}{selectedViewContract?.signature?.method === 'otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}{selectedViewContract?.signature?.method === 'email_otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}</div><div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione {companySettings.name}</p><p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p></div></div>{selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (<div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before"><div className="flex justify-between items-center mb-8"><h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2><Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge></div><p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>{selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (<div key={sIdx} className="mb-10 space-y-4" style={{ pageBreakInside: 'avoid' }}><div className="p-3 bg-slate-50 border-l-4 border-primary"><p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p><p className="text-sm font-black text-slate-800 uppercase">{item.name}</p></div><Table className="border rounded-xl"><TableHeader className="bg-slate-100"><TableRow><TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead><TableHead className="font-black text-[8px] uppercase">Tipo</TableHead><TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead><TableHead className="font-black text-[8px] uppercase">Mansione</TableHead><TableHead className="font-black text-[8px] uppercase">Contatti</TableHead></TableRow></TableHeader><TableBody>{item.trainees?.map((t, tIdx) => (<TableRow key={tIdx} className="border-b border-slate-100"><TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell><TableCell><Badge variant="outline" className="w-fit text-[7px] font-black uppercase">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge></TableCell><TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell><TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell><TableCell><div className="flex flex-col text-[8px] text-slate-500 gap-0.5"><span className="flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span><span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span></div></TableCell></TableRow>))}</TableBody></Table></div>))}</div>)}</div></div><ScrollBar orientation="vertical" /></ScrollArea></TabsContent>
+                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? formatDisplayDate(t.birthDate) : '—'}</span></div>
+                    </div>))}</div></div>)}</Card>))}</div>
+                    {/* Sezione Integrazioni e Risoluzioni */}
+                    <div className="space-y-6 pt-6">
+                      <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><MessageCircle className="h-4 w-4 text-blue-600" /> Storico Comunicazioni</h4>
+                      
+                      {selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
+                        <div className="space-y-3">
+                          <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2 px-2"><RefreshCw className="h-3 w-3" /> Integrazioni Consulente</p>
+                          {selectedViewContract.integrations.map((int) => (
+                            <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 relative group/int">
+                              <div className="flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span>
+                                  <span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span>
+                                </div>
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/int:opacity-100 transition-opacity" onClick={() => handleDeleteIntegration(selectedViewContract.id, int.id)}>
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
+                              <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
+                        <div className="space-y-3">
+                          <p className="text-[9px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2 px-2"><ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni</p>
+                          {selectedViewContract.resolutions.map((res) => (
+                            <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2 relative group/res">
+                              <div className="flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                  <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
+                                </div>
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/res:opacity-100 transition-opacity" onClick={() => handleDeleteResolution(selectedViewContract.id, res.id)}>
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
+                              <p className="text-xs font-medium text-slate-700 italic leading-relaxed">"{res.message}"</p>
+                              {res.files && res.files.length > 0 && (
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                  {res.files.map((file, fIdx) => (
+                                    <Button key={fIdx} variant="ghost" size="sm" className="h-7 px-2 text-[8px] font-bold bg-white border border-green-100 rounded-lg hover:bg-green-50" onClick={() => window.open(file.url, '_blank')}>
+                                      <Paperclip className="h-3 w-3 mr-1 text-green-600" /> {file.name}
+                                    </Button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div></ScrollArea></TabsContent>
+                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 w-full"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">Sede Legale: {companySettings.legalAddress}, {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />Email: {companySettings.email} - Web: {companySettings.website}</div></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1><p className="text-sm font-black text-primary uppercase tracking-widest">Protocollo: {selectedViewContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? formatDisplayDate(selectedViewContract.startDate) : 'N/D'}</p></div></div><div className="grid grid-cols-2 gap-12 mb-12"><div className="space-y-3"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><div className="space-y-1"><p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p><p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p><p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p></div></div><div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>{(() => { const creator = users.find(u => u.id === selectedViewContract?.createdBy); return (<><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p></>); })()}</div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><div className="border rounded-xl overflow-hidden shadow-sm"><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead style={{ background: '#f8fafc' }}><tr><th style={{ textAlign: 'left', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Descrizione Servizio</th><th style={{ textAlign: 'center', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Qtà</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>IVA %</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Prezzo Un.</th><th style={{ textAlign: 'right', padding: '12px', fontSize: '9px', textTransform: 'uppercase' }}>Totale Riga</th></tr></thead><tbody>{selectedViewContract?.items?.map((item, idx) => { const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty; const adjType = selectedViewContract.adjustmentType || 'none'; const adjPerc = selectedViewContract.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const itemTaxable = (item.price * billableQty) * adjFactor; return (<tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}><td style={{ padding: '12px', fontSize: '11px', fontWeight: 'bold' }}>{item.name}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'center' }}>{item.qty}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>{item.taxRate ?? 22}%</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>€{item.price.toLocaleString('it-IT')}</td><td style={{ padding: '12px', fontSize: '11px', textAlign: 'right', fontWeight: 'bold', color: '#456BB8' }}>€{itemTaxable.toLocaleString('it-IT')}</td></tr>); })}</tbody></table></div></div><div className="grid grid-cols-2 gap-8 mb-16" style={{ pageBreakInside: 'avoid' }}><div className="space-y-4"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3><div className="p-4 bg-slate-50 rounded-xl border border-slate-200 shadow-inner"><p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>{selectedViewContract?.paymentMethod === 'bonifico' && (<div className="mt-2 space-y-1"><p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie {companySettings.name}</p><p className="text-xs font-mono font-bold text-primary">{companySettings.iban}</p></div>)}</div></div><div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end"><div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>Imponibile Lordo</span><span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span></div><div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>IVA Totale</span><span>{(() => { const adjType = selectedViewContract?.adjustmentType || 'none'; const adjPerc = selectedViewContract?.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const vats = (selectedViewContract?.items || []).reduce((acc, it) => { const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty; const itemTaxable = (it.price * billableCount) * adjFactor; return acc + (itemTaxable * (it.taxRate ?? 22) / 100); }, 0); return `€${vats.toLocaleString('it-IT')}`; })()}</span></div><div className="h-px bg-slate-200 my-2"></div><div className="flex justify-between text-lg font-black text-primary"><span>TOTALE CONTRATTO</span><span>{(() => { const taxable = selectedViewContract?.value || 0; const adjType = selectedViewContract?.adjustmentType || 'none'; const adjPerc = selectedViewContract?.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const vats = (selectedViewContract?.items || []).reduce((acc, it) => { const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty; const itemTaxable = (it.price * billableCount) * adjFactor; return acc + (itemTaxable * (it.taxRate ?? 22) / 100); }, 0); return `€${(taxable + vats).toLocaleString('it-IT')}`; })()}</span></div></div></div><div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200"><div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Il Committente (Sottoscrizione Digitale)</p>{selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}{selectedViewContract?.signature?.method === 'otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}{selectedViewContract?.signature?.method === 'email_otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}</div><div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione {companySettings.name}</p><p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p></div></div>{selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (<div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before"><div className="flex justify-between items-center mb-8"><h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2><Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge></div><p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>{selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (<div key={sIdx} className="mb-10 space-y-4" style={{ pageBreakInside: 'avoid' }}><div className="p-3 bg-slate-50 border-l-4 border-primary"><p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p><p className="text-sm font-black text-slate-800 uppercase">{item.name}</p></div><Table className="border rounded-xl"><TableHeader className="bg-slate-100"><TableRow><TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead><TableHead className="font-black text-[8px] uppercase">Tipo</TableHead><TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead><TableHead className="font-black text-[8px] uppercase">Mansione</TableHead><TableHead className="font-black text-[8px] uppercase">Contatti</TableHead></TableRow></TableHeader><TableBody>{item.trainees?.map((t, tIdx) => (<TableRow key={tIdx} className="border-b border-slate-100"><TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell><TableCell><Badge variant="outline" className="w-fit text-[7px] font-black uppercase">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge></TableCell><TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? formatDisplayDate(t.birthDate) : '—'}</TableCell><TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell><TableCell><div className="flex flex-col text-[8px] text-slate-500 gap-0.5"><span className="flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span><span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span></div></TableCell></TableRow>))}</TableBody></Table></div>))}</div>)}</div></div><ScrollBar orientation="vertical" /></ScrollArea></TabsContent>
               </Tabs>
             </div>
           </DialogContent>
         </Dialog>
 
         {/* Modal Selezione Corsisti */}
-        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={isTraineeSelectionModalOpen ? () => setIsTraineeSelectionModalOpen(false) : () => {}}>
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={(open) => { setIsTraineeSelectionModalOpen(open); if(!open) setSelectedTraineesForImport([]); }}>
           <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Copia Corsisti</DialogTitle></div></div></DialogHeader>
             <div className="flex-1 overflow-y-auto p-8"><div className="space-y-4">
@@ -2051,7 +2336,7 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
                             ) : doc.expiryDate ? (
                               <Badge variant={isExpired ? "destructive" : "outline"} className={cn("text-[8px] font-black uppercase h-5 gap-1.5", !isExpired && "bg-white border-primary/20 text-primary")}>
                                 {isExpired ? <AlertTriangle className="h-2 w-2" /> : <Calendar className="h-2 w-2" />}
-                                Scadenza: {format(parseISO(doc.expiryDate), 'dd-MM-yyyy')}
+                                Scadenza: {formatDisplayDate(doc.expiryDate)}
                               </Badge>
                             ) : (
                               <span className="text-[8px] font-bold text-slate-300 uppercase italic">Data non inserita</span>
@@ -2076,4 +2361,3 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
     </div>
   );
 }
-
