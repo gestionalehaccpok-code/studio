@@ -152,7 +152,6 @@ const formatDisplayDate = (dateStr?: string) => {
     if (isValid(parsed)) {
       return format(parsed, 'dd-MM-yyyy');
     }
-    // Fallback per date già formattate o in formati diversi
     if (dateStr.includes('-')) {
       const parts = dateStr.split('-');
       if (parts[0].length === 4) return `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -215,45 +214,33 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     toast({ title: "Anagrafica Aggiornata" });
   };
 
-  // Selection State for Bulk Actions
   const [selectedMovementIds, setSelectedMovementIds] = useState<string[]>([]);
-  
-  // Wizards state
   const [isContractWizardOpen, setIsContractWizardOpen] = useState(false);
   const [isReportWizardOpen, setIsReportWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
   const [reportStep, setReportStep] = useState(1);
   
-  // Viewing States
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Scadenzario Future States
   const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 2)), 'yyyy-MM-dd'));
   
-  // Scadenzario Storico States
   const [completedFrom, setCompletedFrom] = useState(format(startOfMonth(addMonths(new Date(), -1)), 'yyyy-MM-dd'));
   const [completedTo, setCompletedTo] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [completedTypeFilter, setCompletedTypeFilter] = useState("all");
 
-  // Detail Modal
   const [detailDeadlineId, setDetailDeadlineId] = useState<string | null>(null);
-
-  // Add to Plan Selection State
   const [itemToPlan, setItemToPlan] = useState<any>(null);
 
-  // Rectification Modal State
   const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
   const [rectifyReason, setRectifyReason] = useState("");
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
 
-  // Post Acquisition State
   const [isPostAcquisitionModalOpen, setIsPostAcquisitionModalOpen] = useState(false);
   const [lastAcquiredContractId, setLastAcquiredContractId] = useState<string | null>(null);
 
-  // Wizard Contract State
   const [wizardContractData, setWizardContractData] = useState<Partial<Contract>>({
     clientId: "",
     title: "Contratto da Scadenzario",
@@ -283,7 +270,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
-  // Wizard States (Signature/OTP)
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
@@ -296,7 +282,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
 
-  // Report Wizard State
   const [reportDate, setReportDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [reportNotes, setReportNotes] = useState("");
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -357,7 +342,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         
         const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
 
-        // Filtro Tipologia
         if (completedTypeFilter === 'service' && isSampling) return;
         if (completedTypeFilter === 'sampling' && !isSampling) return;
         
@@ -574,8 +558,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
     setIsSendingRectify(true);
     try {
-      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${formatDisplayDate(targetRectifyItem.deadline)}\n\nMotivazione: ${rectifyReason.trim()}`;
-      addNotification({ title: "Richiesta Rettifica Scadenza", message: msgText, type: 'rectification', metadata: { contractId: targetRectifyItem.jobId, clientId: targetRectifyItem.clientId, clientName: targetRectifyItem.clientName, serviceName: targetRectifyItem.serviceName, deadline: targetRectifyItem.deadline, reason: rectifyReason.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name } });
+      const msg = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${formatDisplayDate(targetRectifyItem.deadline)}\n\nMotivazione: ${rectifyReason.trim()}`;
+      addNotification({ title: "Richiesta Rettifica Scadenza", message: msg, type: 'rectification', metadata: { contractId: targetRectifyItem.jobId, clientId: targetRectifyItem.clientId, clientName: targetRectifyItem.clientName, serviceName: targetRectifyItem.serviceName, deadline: targetRectifyItem.deadline, reason: rectifyReason.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name } });
       setIsRectifyModalOpen(false); setRectifyReason(""); setTargetRectifyItem(null);
       toast({ title: "Richiesta Inviata" });
     } catch (err) { toast({ title: "Errore Invio", variant: "destructive" }); }
@@ -705,7 +689,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <TabsTrigger value="scadenzario" className="rounded-lg gap-2 font-bold px-6">Scadenzario</TabsTrigger>
             <TabsTrigger value="contratti" className="rounded-lg gap-2 font-bold px-6">Contratti</TabsTrigger>
             <TabsTrigger value="verbali" className="rounded-lg gap-2 font-bold px-6">Verbali Ispezione</TabsTrigger>
-            <TabsTrigger value="documenti" className="rounded-lg gap-2 font-bold px-6">Documenti</TabsTrigger>
           </TabsList>
 
           <TabsContent value="info" className="animate-in fade-in-50 duration-500">
@@ -713,7 +696,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </TabsContent>
 
           <TabsContent value="scadenzario" className="space-y-12 animate-in fade-in-50 duration-500">
-            {/* SEZIONE SCADENZE FUTURE */}
             <div className="space-y-6">
               <div className="flex items-center gap-3 px-2">
                 <div className="p-2 bg-primary text-white rounded-xl shadow-sm"><CalendarDays className="h-5 w-5" /></div>
@@ -766,16 +748,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </CardContent>
                   </Card>
                 ))}
-                {clientScheduledMovements.length === 0 && (
-                  <div className="col-span-full py-24 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
-                    <CalendarRange className="h-12 w-12 mx-auto text-slate-200 mb-4" />
-                    <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessuna scadenza pianificata nel periodo</p>
-                  </div>
-                )}
               </div>
             </div>
 
-            {/* SEZIONE STORICO INTERVENTI ESEGUITI */}
             <div className="space-y-6 pt-10 border-t border-dashed">
               <div className="flex items-center gap-3 px-2">
                 <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-sm"><History className="h-5 w-5" /></div>
@@ -830,12 +805,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </CardContent>
                   </Card>
                 ))}
-                {clientCompletedMovements.length === 0 && (
-                  <div className="col-span-full py-20 text-center bg-slate-50/50 rounded-[3rem] border-2 border-dashed">
-                    <History className="h-10 w-10 mx-auto text-slate-200 mb-3" />
-                    <p className="text-[11px] font-black uppercase text-slate-300 tracking-widest">Nessun intervento eseguito trovato nel periodo</p>
-                  </div>
-                )}
               </div>
             </div>
           </TabsContent>
@@ -899,7 +868,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </TabsContent>
         </Tabs>
 
-        {/* Modal Dettaglio Scadenza Unificato */}
         <Dialog open={!!detailDeadlineId} onOpenChange={(v)=>!v && setDetailDeadlineId(null)}>
           <DialogContent className="sm:max-w-[600px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-10 border-b bg-slate-50/50">
@@ -1020,6 +988,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
                               <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                               <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                              <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                              <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                             </div>
                             <Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={()=>handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx===idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button>
                           </div>
@@ -1057,7 +1027,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
-                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiedi Rettifica</DialogTitle></div>
+                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle></div>
               </div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={rectifyReason || ""} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
