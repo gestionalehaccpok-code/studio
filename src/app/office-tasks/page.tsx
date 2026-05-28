@@ -293,6 +293,13 @@ export default function OfficeTasksPage() {
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
 
+  useEffect(() => {
+    if (selectedViewContract) {
+      setDetailOfficeNotes(selectedViewContract.officeNotes || "");
+      setDetailTechnicalDeadline(selectedViewContract.technicalDeadline || "");
+    }
+  }, [selectedViewContract]);
+
   const toggleColumnCollapse = (columnId: string) => {
     setCollapsedColumns(prev => 
       prev.includes(columnId) 
@@ -538,6 +545,13 @@ export default function OfficeTasksPage() {
     } catch (err) {
       toast({ title: "Errore rimozione", variant: "destructive" });
     }
+  };
+
+  const handleDeleteResolution = (resolutionId: string) => {
+    if (!selectedViewContract) return;
+    const nextResolutions = (selectedViewContract.resolutions || []).filter(res => res.id !== resolutionId);
+    updateJob(selectedViewContract.id, { resolutions: nextResolutions });
+    toast({ title: "Risoluzione Rimossa" });
   };
 
   const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1300,10 +1314,10 @@ export default function OfficeTasksPage() {
                         </Card>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="grid grid-cols-1 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <div className="flex items-center justify-between border-b pb-2">
-                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4>
                             {isAdminOrOffice && (
                               <Button 
                                 variant="ghost" 
@@ -1328,6 +1342,28 @@ export default function OfficeTasksPage() {
                             ) : (
                               <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
                                 {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                              </div>
+                            )}
+
+                            {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 && (
+                              <div className="space-y-2 pt-2">
+                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 px-1">
+                                  <Paperclip className="h-3 w-3" /> Allegati Originali Pratica
+                                </p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                  {selectedViewContract.attachments.map((file: any, fIdx: number) => (
+                                    <Button 
+                                      key={fIdx} 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      className="h-9 px-3 text-[10px] font-bold bg-slate-50 border rounded-xl hover:bg-slate-100 justify-start" 
+                                      onClick={() => file.url && window.open(file.url, '_blank')}
+                                    >
+                                      <FileText className="h-4 w-4 mr-2 text-primary" /> 
+                                      <span className="truncate">{file.name}</span>
+                                    </Button>
+                                  ))}
+                                </div>
                               </div>
                             )}
 
@@ -1390,13 +1426,25 @@ export default function OfficeTasksPage() {
                                   <ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni
                                 </p>
                                 {selectedViewContract.resolutions.map((res: ResolutionEntry) => (
-                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
+                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2 group/res">
                                     <div className="flex justify-between items-center">
                                       <div className="flex items-center gap-2">
                                         <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
                                         <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
                                       </div>
-                                      <Badge variant="outline" className="text-[7px] font-black uppercase border-green-200 text-green-600 bg-white shadow-sm">Sblocco</Badge>
+                                      <div className="flex items-center gap-2">
+                                        <Badge variant="outline" className="text-[7px] font-black uppercase border-green-200 text-green-600 bg-white shadow-sm">Sblocco</Badge>
+                                        {isAdminOrOffice && (
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-6 w-6 text-destructive opacity-0 group-hover/res:opacity-100 transition-opacity"
+                                            onClick={() => handleDeleteResolution(res.id)}
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </Button>
+                                        )}
+                                      </div>
                                     </div>
                                     <p className="text-xs font-medium text-slate-700 italic leading-relaxed">"{res.message}"</p>
                                     {res.files && res.files.length > 0 && (
@@ -1416,7 +1464,7 @@ export default function OfficeTasksPage() {
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <div className="flex items-center justify-between border-b pb-2">
-                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documentazione Pratica Extra</h4>
                             {isAdminOrOffice && (
                               <>
                                 <Button 
@@ -1461,6 +1509,44 @@ export default function OfficeTasksPage() {
                             </div>
                           </div>
                         </Card>
+                      </div>
+                      <div className="space-y-6">
+                        <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
+                        {selectedViewContract.items?.map((item: ContractLineItem, idx: number) => {
+                          const isFormazione = item.name.toLowerCase().includes('corso');
+                          return (
+                            <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
+                              <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
+                                <div>
+                                  <p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p>
+                                  <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">Quantità: {item.qty} • Prezzo Un: €{item.price.toLocaleString('it-IT')} • IVA: {item.taxRate}%</p>
+                                </div>
+                                <Badge variant="outline" className="font-black text-[9px] uppercase bg-white">{item.status}</Badge>
+                              </div>
+                              {isFormazione && item.trainees && item.trainees.length > 0 && (
+                                <div className="p-6 space-y-4 bg-white">
+                                  <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Anagrafica Partecipanti ({item.trainees.length})</p>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {item.trainees.map((t, tIdx) => (
+                                      <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-2 border border-slate-100">
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-black text-xs text-slate-800 uppercase">{t.name}</span>
+                                          {t.isFree && <Badge className="bg-green-600 text-[7px] h-3.5">OMAGGIO</Badge>}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-[9px] font-bold text-slate-500 uppercase">
+                                          <div className="flex flex-col gap-0.5"><span className="text-[7px] opacity-40">Mansione</span><span>{t.jobRole || '—'}</span></div>
+                                          <div className="flex flex-col gap-0.5"><span className="text-[7px] opacity-40">Data Nascita</span><span>{t.birthDate || '—'}</span></div>
+                                          <div className="flex flex-col gap-0.5"><span className="text-[7px] opacity-40">Luogo Nascita</span><span>{t.birthPlace || '—'}</span></div>
+                                          <div className="flex flex-col gap-0.5"><span className="text-[7px] opacity-40">Contatti</span><span className="truncate">{t.email || t.phone || '—'}</span></div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </Card>
+                          );
+                        })}
                       </div>
                     </div>
                   </ScrollArea>
@@ -1759,7 +1845,7 @@ export default function OfficeTasksPage() {
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-black">Annulla</Button>
-              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">Invia Segnalazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1797,6 +1883,38 @@ export default function OfficeTasksPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
               <Button onClick={() => setIsColumnModalOpen(false)} className="font-black px-10 h-11">Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Template Checklist */}
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3">
+                <ListTodo className="h-8 w-8 text-primary" /> Seleziona Template
+              </DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
+              {checklistTemplates.map(tpl => (
+                <Card 
+                  key={tpl.id} 
+                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
+                  onClick={() => handleImportChecklistTemplate(tpl)}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
