@@ -36,7 +36,8 @@ import {
   RefreshCw,
   LayoutGrid,
   TrendingUp,
-  ListIcon
+  ListIcon,
+  ArrowRight
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -107,6 +108,10 @@ export default function LaboratoryPage() {
   const [statsDateFrom, setStatsDateFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [statsDateTo, setStatsDateTo] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
   const [selectedStatsCategory, setSelectedStatsCategory] = useState<AnalysisType | null>(null);
+
+  // Stats Detail Modal
+  const [isStatsReportsModalOpen, setIsStatsReportsModalOpen] = useState(false);
+  const [statsDetailTarget, setStatsDetailTarget] = useState<{ name: string, type: AnalysisType } | null>(null);
 
   // New List Form / Append logic
   const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
@@ -223,6 +228,30 @@ export default function LaboratoryPage() {
 
     return counts;
   }, [allSamples, statsDateFrom, statsDateTo]);
+
+  const reportsForStatsDetail = useMemo(() => {
+    if (!statsDetailTarget) return [];
+    const start = startOfDay(parseISO(statsDateFrom));
+    const end = endOfDay(parseISO(statsDateTo));
+
+    const seenReports = new Set<string>();
+    const results: any[] = [];
+
+    allSamples.forEach(s => {
+      if (s.type !== statsDetailTarget.type || s.analysis !== statsDetailTarget.name) return;
+      if (seenReports.has(s.contractId)) return;
+
+      try {
+        const parts = s.date.split('-');
+        const sDate = parts[0].length === 4 ? parseISO(s.date) : parseISO(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        if (isWithinInterval(sDate, { start, end })) {
+          seenReports.add(s.contractId);
+          results.push(s);
+        }
+      } catch (e) { }
+    });
+    return results;
+  }, [allSamples, statsDetailTarget, statsDateFrom, statsDateTo]);
 
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.status === 'aperta' && l.type === activeAnalysisTab);
@@ -636,7 +665,15 @@ export default function LaboratoryPage() {
                               <span className="text-[8px] font-black uppercase text-slate-400 tracking-widest">Campionamenti</span>
                             </div>
                             <div className="h-10 w-px bg-slate-100 hidden md:block" />
-                            <Button variant="ghost" size="icon" className="h-10 w-10 text-slate-300 group-hover:text-primary transition-colors">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-10 w-10 text-slate-300 group-hover:text-primary transition-colors"
+                              onClick={() => {
+                                setStatsDetailTarget({ name, type: selectedStatsCategory! });
+                                setIsStatsReportsModalOpen(true);
+                              }}
+                            >
                               <ChevronRight className="h-5 w-5" />
                             </Button>
                           </div>
@@ -912,7 +949,7 @@ export default function LaboratoryPage() {
               </DialogTitle>
               <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
             </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
               {checklistTemplates.map(tpl => (
                 <Card 
                   key={tpl.id} 
@@ -934,6 +971,71 @@ export default function LaboratoryPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
               <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Elenco Verbali da Statistiche */}
+        <Dialog open={isStatsReportsModalOpen} onOpenChange={setIsStatsReportsModalOpen}>
+          <DialogContent className="sm:max-w-[700px] h-auto max-h-[85vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  <ClipboardCheck className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Verbali Analizzati</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1 tracking-widest">
+                    Tipologia: {statsDetailTarget?.name} • {statsDateFrom} — {statsDateTo}
+                  </p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
+                <div className="p-6">
+                  <Table>
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        <TableHead className="font-black uppercase text-[10px] pl-6 py-4">Data</TableHead>
+                        <TableHead className="font-black uppercase text-[10px]">ID Verbale</TableHead>
+                        <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                        <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {reportsForStatsDetail.map((s, idx) => (
+                        <TableRow key={idx} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors h-16">
+                          <TableCell className="pl-6 text-xs font-bold text-slate-500">{s.date}</TableCell>
+                          <TableCell className="font-mono text-xs font-black text-primary uppercase">{s.contractId}</TableCell>
+                          <TableCell className="font-bold text-xs uppercase text-slate-700 truncate max-w-[200px]">{s.clientName}</TableCell>
+                          <TableCell className="text-right pr-6">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8 rounded-lg font-black text-[9px] uppercase gap-2 hover:bg-primary/5 hover:text-primary"
+                              onClick={() => {
+                                setIsStatsReportsModalOpen(false);
+                                router.push(`/inspections?id=${s.contractId}`);
+                              }}
+                            >
+                              Visualizza <ArrowRight className="h-3 w-3" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {reportsForStatsDetail.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic text-xs">Nessun verbale trovato per questo criterio.</TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end shrink-0">
+              <Button variant="outline" className="rounded-xl font-bold uppercase text-xs" onClick={() => setIsStatsReportsModalOpen(false)}>Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
