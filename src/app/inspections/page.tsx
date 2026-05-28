@@ -724,7 +724,7 @@ function InspectionsContent() {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {inspectionData.prelieviAcqua.map((w, i) => (
-                          <Card key={w.id} className="p-8 rounded-[2.5rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
                             <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}>
                               <Trash2 className="h-5 w-5" />
                             </Button>
@@ -767,7 +767,7 @@ function InspectionsContent() {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {inspectionData.prelieviAlimenti.map((a, i) => (
-                          <Card key={a.id} className="p-8 rounded-[2.5rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                          <Card key={a.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
                             <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}>
                               <Trash2 className="h-5 w-5" />
                             </Button>
@@ -1083,7 +1083,7 @@ function InspectionsContent() {
 export default function InspectionsPage() {
   return (
     <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
-      <ContrattiContent />
+      <InspectionsContent />
     </Suspense>
   );
 }
