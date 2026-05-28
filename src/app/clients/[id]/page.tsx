@@ -71,7 +71,8 @@ import {
   Send,
   LayoutGrid,
   Thermometer,
-  ListIcon
+  ListIcon,
+  FolderPlus
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -214,6 +215,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       (d.subcategory || "").toLowerCase().includes(term)
     ).sort((a,b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }, [selectedClient?.documents, docSearch]);
+
+  const docsByCategory = useMemo(() => {
+    const grouped: Record<string, ClientDocument[]> = {};
+    filteredDocs.forEach(doc => {
+      if (!grouped[doc.category]) grouped[doc.category] = [];
+      grouped[doc.category].push(doc);
+    });
+    return grouped;
+  }, [filteredDocs]);
 
   useEffect(() => {
     if (selectedClient) setFormData({ ...selectedClient });
@@ -756,73 +766,82 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </Button>
             </div>
 
-            <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]">
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader className="bg-slate-50/50">
-                    <TableRow>
-                      <TableHead className="font-bold uppercase text-[10px] pl-6">Documento</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Categoria / Sottocategoria</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Data Caricamento</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Scadenza</TableHead>
-                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredDocs.map(doc => {
-                      const expired = !doc.hasNoExpiry && doc.expiryDate && isBefore(parseISO(doc.expiryDate), startOfDay(new Date()));
-                      return (
-                        <TableRow key={doc.id} className={cn("hover:bg-slate-50/50 h-16 group transition-colors", expired && "bg-red-50/30")}>
-                          <TableCell className="pl-6">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 bg-slate-100 rounded-lg text-slate-500">
-                                <FileText className="h-4 w-4" />
-                              </div>
-                              <span className="font-bold text-xs text-slate-700 truncate max-w-[200px]">{doc.name}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="text-[10px] font-black uppercase text-primary">{doc.category}</span>
-                              <span className="text-[9px] font-bold text-slate-400 uppercase">{doc.subcategory || '—'}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-[10px] font-bold text-slate-500">{doc.uploadedAt}</TableCell>
-                          <TableCell>
-                            {doc.hasNoExpiry ? (
-                              <Badge variant="outline" className="bg-slate-50 text-slate-400 border-none text-[8px] font-black uppercase">Senza Scadenza</Badge>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className={cn("text-[10px] font-black", expired ? "text-red-600" : "text-slate-600")}>
-                                  {doc.expiryDate ? formatDisplayDate(doc.expiryDate) : '—'}
-                                </span>
-                                {expired && <AlertTriangle className="h-3 w-3 text-red-600" />}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right pr-6">
-                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(doc.url, '_blank')}><Eye className="h-4 w-4" /></Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
-                                const nextDocs = selectedClient.documents?.filter(d => d.id !== doc.id) || [];
-                                updateClient(selectedClient.id, { documents: nextDocs });
-                                if (doc.url.includes('firebasestorage')) deleteFileFromStorage(storage, doc.url);
-                                toast({ title: "Documento eliminato" });
-                              }}><Trash2 className="h-4 w-4" /></Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                    {filteredDocs.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">Nessun documento trovato.</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+            <div className="space-y-12">
+              {Object.entries(docsByCategory).sort((a,b) => a[0].localeCompare(b[0])).map(([category, catDocs]) => (
+                <div key={category} className="space-y-4">
+                  <div className="flex items-center gap-3 px-2">
+                     <div className="p-2 bg-primary/10 text-primary rounded-xl shadow-sm"><FolderPlus className="h-5 w-5" /></div>
+                     <h3 className="text-xl font-black uppercase tracking-tight text-slate-800">{category}</h3>
+                     <Badge variant="secondary" className="font-black text-[10px]">{catDocs.length}</Badge>
+                  </div>
+                  <Card className="border-none shadow-sm overflow-hidden rounded-[2.5rem]">
+                    <CardContent className="p-0">
+                      <Table>
+                        <TableHeader className="bg-slate-50/50">
+                          <TableRow>
+                            <TableHead className="font-bold uppercase text-[10px] pl-6">Documento</TableHead>
+                            <TableHead className="font-bold uppercase text-[10px]">Sottocategoria</TableHead>
+                            <TableHead className="font-bold uppercase text-[10px]">Data Caricamento</TableHead>
+                            <TableHead className="font-bold uppercase text-[10px]">Scadenza</TableHead>
+                            <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {catDocs.map(doc => {
+                            const expired = !doc.hasNoExpiry && doc.expiryDate && isBefore(parseISO(doc.expiryDate), startOfDay(new Date()));
+                            return (
+                              <TableRow key={doc.id} className={cn("hover:bg-slate-50/50 h-16 group transition-colors", expired && "bg-red-50/30")}>
+                                <TableCell className="pl-6">
+                                  <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-slate-100 rounded-lg text-slate-500">
+                                      <FileText className="h-4 w-4" />
+                                    </div>
+                                    <span className="font-bold text-xs text-slate-700 truncate max-w-[200px]">{doc.name}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase">{doc.subcategory || '—'}</span>
+                                </TableCell>
+                                <TableCell className="text-[10px] font-bold text-slate-500">{doc.uploadedAt}</TableCell>
+                                <TableCell>
+                                  {doc.hasNoExpiry ? (
+                                    <Badge variant="outline" className="bg-slate-50 text-slate-400 border-none text-[8px] font-black uppercase">Senza Scadenza</Badge>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <span className={cn("text-[10px] font-black", expired ? "text-red-600" : "text-slate-600")}>
+                                        {doc.expiryDate ? formatDisplayDate(doc.expiryDate) : '—'}
+                                      </span>
+                                      {expired && <AlertTriangle className="h-3 w-3 text-red-600" />}
+                                    </div>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-right pr-6">
+                                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(doc.url, '_blank')}><Eye className="h-4 w-4" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
+                                      const nextDocs = selectedClient.documents?.filter(d => d.id !== doc.id) || [];
+                                      updateClient(selectedClient.id, { documents: nextDocs });
+                                      if (doc.url.includes('firebasestorage')) deleteFileFromStorage(storage, doc.url);
+                                      toast({ title: "Documento eliminato" });
+                                    }}><Trash2 className="h-4 w-4" /></Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </div>
+              ))}
+              {filteredDocs.length === 0 && (
+                 <div className="py-24 text-center bg-white rounded-[2.5rem] border border-dashed">
+                   <FileText className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+                   <p className="text-sm font-black uppercase text-slate-400">Nessun documento trovato</p>
+                 </div>
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="scadenzario" className="space-y-12 animate-in fade-in-50 duration-500">
@@ -1234,7 +1253,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.tamponi.map((t, i) => (
-                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
+                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
                         ))}</div>
                       </div>
                       <div className="space-y-6">
