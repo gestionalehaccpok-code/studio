@@ -1252,7 +1252,7 @@ export default function OfficeTasksPage() {
                               </Select>
                             </div>
                             <div className="p-8 space-y-4">
-                              <div className="flex gap-2 max-w-xl mb-4">
+                              <div className="flex gap-2 max-xl mb-4">
                                 <Input placeholder="Nuovo compito tecnico..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedViewContract?.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedViewContract?.id}-${idx}`]: e.target.value })} />
                                 <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedViewContract!.id, idx)}><Plus className="h-4 w-4" /></Button>
                               </div>
@@ -1750,6 +1750,7 @@ export default function OfficeTasksPage() {
                                   <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
@@ -1759,6 +1760,11 @@ export default function OfficeTasksPage() {
                                   const billableQty = item.trainees && item.trainees.length > 0 
                                     ? item.trainees.filter(t => !t.isFree).length 
                                     : item.qty;
+                                  const adjType = selectedViewContract.adjustmentType || 'none';
+                                  const adjPerc = selectedViewContract.adjustmentPercentage || 0;
+                                  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                  const rigaTaxable = (item.price * billableQty) * adjFactor;
+
                                   return (
                                     <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                       <TableCell className="py-4">
@@ -1767,7 +1773,8 @@ export default function OfficeTasksPage() {
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-center font-bold text-xs">{item.taxRate ?? 22}%</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{rigaTaxable.toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
                                 })}
@@ -1795,13 +1802,34 @@ export default function OfficeTasksPage() {
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                              <span>IVA (22%)</span>
-                              <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
+                              <span>IVA Totale</span>
+                              <span>{(() => {
+                                const adjType = selectedViewContract?.adjustmentType || 'none';
+                                const adjPerc = selectedViewContract?.adjustmentPercentage || 0;
+                                const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
+                                  const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1);
+                                  const rigaTaxable = (it.price * billableCount) * adjFactor;
+                                  return acc + (rigaTaxable * (it.taxRate ?? 22) / 100);
+                                }, 0);
+                                return `€${vats.toLocaleString('it-IT')}`;
+                              })()}</span>
                             </div>
                             <div className="h-px bg-slate-200 my-2"></div>
                             <div className="flex justify-between text-lg font-black text-primary">
                               <span>TOTALE CONTRATTO</span>
-                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.value! * 0.22)).toLocaleString('it-IT')}</span>
+                              <span>{(() => {
+                                const taxable = selectedViewContract?.value || 0;
+                                const adjType = selectedViewContract?.adjustmentType || 'none';
+                                const adjPerc = selectedViewContract?.adjustmentPercentage || 0;
+                                const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
+                                  const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1);
+                                  const rigaTaxable = (it.price * billableCount) * adjFactor;
+                                  return acc + (rigaTaxable * (it.taxRate ?? 22) / 100);
+                                }, 0);
+                                return `€${(taxable + vats).toLocaleString('it-IT')}`;
+                              })()}</span>
                             </div>
                           </div>
                         </div>
