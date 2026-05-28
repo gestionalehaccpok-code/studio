@@ -127,7 +127,7 @@ const calculateTotalLordoForContract = (contract: Contract) => {
       ? item.trainees.filter(t => !t.isFree).length 
       : (item.qty || 1);
     
-    const itemBase = item.price * billableCount;
+    const itemBase = (item.price || 0) * billableCount;
     const itemAdjustedTaxable = itemBase * adjFactor;
     const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
 
@@ -354,7 +354,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         ? item.trainees.filter(t => !t.isFree).length 
         : (item.qty || 1);
       
-      const itemBase = item.price * billableCount;
+      const itemBase = (item.price || 0) * billableCount;
       const itemAdjustedTaxable = itemBase * adjFactor;
       const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
 
@@ -801,9 +801,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setWizardContractData({
       ...wizardContractData,
       clientId: selectedClient.id,
-      items: selectedMovements.map(m => ({ ...m, status: 'pending' as const, trainingType: 'nuova' }))
+      items: selectedMovements.map(m => ({ 
+        serviceId: m.serviceId,
+        name: m.name,
+        qty: 1,
+        price: m.price || 0,
+        taxRate: m.taxRate || 22,
+        status: 'pending' as const,
+        trainingType: 'nuova' as const,
+        trainees: m.trainees || [],
+        operationalChecklist: m.operationalChecklist || []
+      }))
     });
-    setWizardStep(2);
+    setWizardStep(3); // Salta selezione client e catalogo se arriviamo dallo scadenzario con elementi
     setIsContractWizardOpen(true);
   };
 
@@ -847,11 +857,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       else if ((signatureMethod === 'otp' || signatureMethod === 'email_otp') && enteredOtp === randomOtp) finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
     }
 
+    const uniqueId = `PRT-${format(new Date(), 'yyyyMMdd-HHmmss')}`;
     const newContract: Contract = {
       ...wizardContractData,
-      id: `PRT-${format(new Date(), 'yyyyMMdd-HHmmss')}`,
+      id: uniqueId,
       clientId: selectedClient.id,
       status: status,
+      startDate: status === 'active' ? format(new Date(), 'yyyy-MM-dd HH:mm') : wizardContractData.startDate!,
       value: financialSummary.taxable,
       installments: wizardInstallments,
       createdBy: currentUserProfile.id,
@@ -1295,8 +1307,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               </RadioGroup>
                             </div>
                             <div className="flex items-center gap-8 shrink-0">
-                              <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setWizardContractData({...wizardContractData, items:next});}} /></div>
-                              <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 pl-9 border-none shadow-inner" value={item.price} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setWizardContractData({...wizardContractData, items:next});}} /></div></div>
+                              <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setWizardContractData({...wizardContractData, items:next});}} /></div>
+                              <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" value={item.price || 0} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setWizardContractData({...wizardContractData, items:next});}} /></div></div>
                               <div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>handleDuplicateItemInWizard(idx)}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setWizardContractData({...wizardContractData, items:wizardContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div>
                             </div>
                           </div>
@@ -1348,18 +1360,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
                               <div className={cn("p-5 rounded-3xl border border-dashed transition-all", editingTraineeId?.itemIdx === idx ? "bg-primary/5 border-primary/30" : "bg-slate-50/50 border-slate-200")}>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole || ""} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Tipo Corso</Label>
                                     <RadioGroup value={traineeForm.trainingType || 'nuova'} onValueChange={(v: any) => setTraineeForm({...traineeForm, trainingType: v})} className="flex gap-3 h-9 items-center">
                                       <div className="flex items-center space-x-1.5"><RadioGroupItem value="nuova" id={`trn-new-${idx}`} /><Label htmlFor={`trn-new-${idx}`} className="text-[9px] font-black uppercase cursor-pointer">Nuovo</Label></div>
                                       <div className="flex items-center space-x-1.5"><RadioGroupItem value="rinnovo" id={`trn-renew-${idx}`} /><Label htmlFor={`trn-renew-${idx}`} className="text-[9px] font-black uppercase cursor-pointer">Rinnovo</Label></div>
                                     </RadioGroup>
                                   </div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
@@ -1404,21 +1416,26 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", wizardContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-md" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", wizardContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-md" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
                           </RadioGroup>
-                          {wizardContractData.adjustmentType !== 'none' && (<div className="space-y-3"><Label className="text-[10px] font-black uppercase">Percentuale (%)</Label><Input type="number" value={wizardContractData.adjustmentPercentage || 0} onChange={e=>setWizardContractData({...wizardContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-12 rounded-2xl text-xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}
+                          {wizardContractData.adjustmentType !== 'none' && (
+                            <div className="space-y-3 animate-in slide-in-from-top-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
+                              <Input type="number" value={wizardContractData.adjustmentPercentage || 0} onChange={e=>setWizardContractData({...wizardContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
+                            </div>
+                          )}
                           <Separator /><div className="space-y-4"><div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={wizardContractData.initialPayment || 0} onChange={e=>setWizardContractData({...wizardContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={wizardContractData.paymentMethod} onValueChange={v=>setWizardContractData({...wizardContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem></SelectContent></Select></div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={wizardContractData.paymentMethod || "bonifico"} onValueChange={v=>setWizardContractData({...wizardContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem></SelectContent></Select></div>
                           </div>
                           {wizardContractData.paymentMethod === 'pagamento_rateale' && (
                             <div className="grid grid-cols-2 gap-4 animate-in fade-in">
                               <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase text-slate-400">N. Rate Residue</Label>
-                                <Select value={wizardContractData.installmentsCount?.toString()} onValueChange={v=>setWizardContractData({...wizardContractData, installmentsCount:parseInt(v)})}>
+                                <Select value={wizardContractData.installmentsCount?.toString() || "2"} onValueChange={v=>setWizardContractData({...wizardContractData, installmentsCount:parseInt(v)})}>
                                   <SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
                                   <SelectContent>{[2,3,4,5,6,7,8,9,10,11,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>))}</SelectContent>
                                 </Select>
                               </div>
-                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Prima Rata</Label><Input type="date" value={wizardContractData.firstInstallmentDate} onChange={e=>setWizardContractData({...wizardContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner" /></div>
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Prima Rata</Label><Input type="date" value={wizardContractData.firstInstallmentDate || ""} onChange={e=>setWizardContractData({...wizardContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner" /></div>
                             </div>
                           )}
                           </div>
@@ -1435,7 +1452,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
                     <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
                     <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
-                    <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={()=>handleSendOtp(signatureMethod)} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] font-black uppercase">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em]" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /><Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button></div>)}</div>)}</Card>
+                    <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={()=>handleSendOtp(signatureMethod)} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] font-black uppercase">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /><Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button></div>)}</div>)}</Card>
                   </div>
                 </ScrollArea>
               )}
@@ -1508,7 +1525,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <CardContent className="p-8 flex flex-col md:flex-row items-center justify-between gap-8">
                           <div className="flex-1 space-y-3 w-full">
                             <p className="text-base font-black uppercase text-slate-800 leading-tight">{item.label}</p>
-                            <Input placeholder="Osservazioni..." className="h-10 text-[11px] font-medium bg-slate-50 border-none shadow-inner rounded-xl px-4" value={item.notes} onChange={e=>{const nl=[...inspectionData.checklist]; nl[idx].notes=e.target.value; setInspectionData({...inspectionData, checklist:nl});}} />
+                            <Input placeholder="Osservazioni..." className="h-10 text-[11px] font-medium bg-slate-50 border-none shadow-inner rounded-xl px-4" value={item.notes || ""} onChange={e=>{const nl=[...inspectionData.checklist]; nl[idx].notes=e.target.value; setInspectionData({...inspectionData, checklist:nl});}} />
                           </div>
                           <RadioGroup value={item.status} onValueChange={v=>{const nl=[...inspectionData.checklist]; nl[idx].status=v as any; setInspectionData({...inspectionData, checklist:nl});}} className="flex gap-3 shrink-0">
                             <div className={cn("px-6 py-3 rounded-2xl cursor-pointer border-2 transition-all text-center min-w-[120px]", item.status==='conforme'?"bg-green-600 border-green-600 text-white shadow-lg":"bg-white border-slate-100 text-slate-400")} onClick={()=>{const nl=[...inspectionData.checklist]; nl[idx].status='conforme'; setInspectionData({...inspectionData, checklist:nl});}}>
@@ -1554,11 +1571,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto di Prelievo</Label>
-                                  <Input value={t.pointDescription} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                  <Input value={t.pointDescription || ""} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
-                                  <Input type="time" value={t.time} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].time=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                  <Input type="time" value={t.time || ""} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].time=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
                                 </div>
                               </div>
                             </div>
@@ -1593,15 +1610,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <div className="grid grid-cols-3 gap-4">
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
-                                  <Input value={w.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                  <Input value={w.pointDescription || ""} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Temp (&deg;C)</Label>
-                                  <Input type="number" step="0.1" value={w.temperature} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].temperature=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-black text-blue-600" />
+                                  <Input type="number" step="0.1" value={w.temperature || ""} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].temperature=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-black text-blue-600" />
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
-                                  <Input type="time" value={w.time} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                  <Input type="time" value={w.time || ""} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
                                 </div>
                               </div>
                             </div>
@@ -1636,11 +1653,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto di Prelievo</Label>
-                                  <Input value={a.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                  <Input value={a.pointDescription || ""} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                                 </div>
                                 <div className="space-y-2">
                                   <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
-                                  <Input type="time" value={a.time} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                  <Input type="time" value={a.time || ""} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
                                 </div>
                               </div>
                             </div>
@@ -1663,7 +1680,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       {isSuggesting?<Loader2 className="h-4 w-4 animate-spin text-primary"/>:<Wand2 className="h-4 w-4 text-primary" />} Ottimizza con AI
                     </Button>
                   </div>
-                  <Textarea placeholder="Scrivi qui i tuoi appunti, le prescrizioni tecniche o i chiarimenti forniti al cliente..." className="flex-1 text-lg p-10 border-none bg-white rounded-[3rem] shadow-2xl resize-none font-medium italic leading-relaxed" value={reportNotes} onChange={e=>setReportNotes(e.target.value)} />
+                  <Textarea placeholder="Scrivi qui i tuoi appunti, le prescrizioni tecniche o i chiarimenti forniti al cliente..." className="flex-1 text-lg p-10 border-none bg-white rounded-[3rem] shadow-2xl resize-none font-medium italic leading-relaxed" value={reportNotes || ""} onChange={e=>setReportNotes(e.target.value)} />
                 </div>
               )}
 
@@ -1709,7 +1726,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         ) : (
                           <div className="space-y-6">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Inserisci Codice Ricevuto</Label>
-                            <Input placeholder="••••••" className="h-20 text-center text-5xl font-black rounded-[2rem] tracking-[0.5em] shadow-inner bg-slate-50 border-none text-primary" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
+                            <Input placeholder="••••••" className="h-20 text-center text-5xl font-black rounded-[2rem] tracking-[0.5em] shadow-inner bg-slate-50 border-none text-primary" value={enteredOtp || ""} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
                             {enteredOtp === randomOtp && <div className="text-green-600 font-black text-sm uppercase flex items-center justify-center gap-2"><CheckCircle2 className="h-5 w-5" /> Validato</div>}
                             <Button variant="link" size="sm" className="text-[11px] uppercase font-black text-slate-400" onClick={()=>setOtpSent(false)}><RotateCcw className="h-3 w-3 mr-1.5" /> Invia nuovo codice</Button>
                           </div>
@@ -1745,11 +1762,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <div className="space-y-1"><Label className="text-[10px] uppercase">Prestazione</Label><p className="font-bold text-slate-800 uppercase text-sm leading-tight">{selectedManageItem?.serviceName}</p></div>
                       {isAdminOrOffice ? (
                         <>
-                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
-                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline || ""} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
+                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice || 0} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
                           <div className="space-y-2">
                             <Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo Suggerito</Label>
-                            <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
+                            <Input value={editSuggestedPoint || ""} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
                           </div>
                         </>
                       ) : <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{formatDisplayDate(selectedManageItem?.deadline)}</p></div>}
@@ -1773,7 +1790,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes || ""} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
@@ -1803,7 +1820,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <div className="p-8 space-y-6 bg-white">
               <div className="space-y-3">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-                <Textarea placeholder="Indica il motivo per cui la riga deve essere sospesa..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionReason} onChange={e=>setSuspensionReason(e.target.value)} />
+                <Textarea placeholder="Indica il motivo per cui la riga deve essere sospesa..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionReason || ""} onChange={e=>setSuspensionReason(e.target.value)} />
               </div>
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
@@ -1823,7 +1840,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione e le indicazioni per la ripresa dei lavori..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolveMessage} onChange={e => setResolveMessage(e.target.value)} /></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione e le indicazioni per la ripresa dei lavori..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolveMessage || ""} onChange={e => setResolveMessage(e.target.value)} /></div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleResolveFileChange} /></div>
                 <div className="grid grid-cols-1 gap-2">
@@ -2143,7 +2160,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle></div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
+            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={rectifyReason || ""} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2151,9 +2168,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {/* Modal Selezione Piano di Lavoro */}
         <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
           <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-purple-50/50">
-              <div className="flex items-center gap-4"><div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg"><CalendarPlus className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle><p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p></div></div>
-            </DialogHeader>
+            <DialogHeader className="p-8 border-b bg-purple-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg"><CalendarPlus className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle><p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p></div></div></DialogHeader>
             <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
               {activePlans.length > 0 ? (
                 <div className="grid gap-3">
@@ -2256,7 +2271,7 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
               <Input 
                 type="date" 
                 disabled={hasNoExpiry} 
-                value={expiryDate} 
+                value={expiryDate || ""} 
                 onChange={e => setExpiryDate(e.target.value)} 
                 className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
               />
@@ -2285,7 +2300,7 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
             <Input 
               placeholder="Filtra per nome documento..." 
               className="h-10 pl-9 rounded-xl border-none bg-white shadow-sm text-xs" 
-              value={searchTerm}
+              value={searchTerm || ""}
               onChange={e => setSearchTerm(e.target.value)}
             />
           </div>
