@@ -67,7 +67,8 @@ import {
   ShieldCheck,
   CornerDownRight,
   Percent,
-  ListTodo
+  ListTodo,
+  Sparkles
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -640,7 +641,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </div>
           </TabsContent>
 
-          {/* ... Altre Tab (Contratti, Verbali, Organigramma, Documenti) ... */}
           <TabsContent value="contratti" className="animate-in fade-in-50 duration-500">
              <Card className="shadow-sm border-none bg-white overflow-hidden rounded-[2rem]">
                <CardContent className="p-0">
