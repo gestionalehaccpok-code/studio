@@ -86,6 +86,14 @@ const chartConfig = {
   revenue: {
     label: "Fatturato Lordo (€)",
     color: "#10b981",
+  },
+  pending: {
+    label: "Residui (€)",
+    color: "#3b82f6",
+  },
+  overdue: {
+    label: "Insoluti (€)",
+    color: "#ef4444",
   }
 } satisfies ChartConfig;
 
@@ -389,7 +397,7 @@ export default function DashboardPage() {
           ? item.trainees.filter(t => !t.isFree).length
           : (item.qty || 1);
         
-        const itemLordo = (item.price * billableCount) * adjFactor * 1.22; // Fatturato LORDO stimato per riga
+        const itemLordo = (item.price * billableCount) * adjFactor * (1 + (item.taxRate ?? 22) / 100); 
 
         if (!categoryStats[catName]) categoryStats[catName] = { count: 0, revenue: 0 };
         categoryStats[catName].count += 1;
@@ -435,15 +443,37 @@ export default function DashboardPage() {
     const yearData = Array.from({ length: 12 }, (_, i) => ({
       month: MONTHS_IT[i],
       revenue: 0,
+      pending: 0,
+      overdue: 0,
       monthIndex: i
     }));
+
+    const now = startOfDay(new Date());
 
     accessibleData.jobs.forEach(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return;
       const jDate = parseISO(job.startDate);
       if (getYear(jDate) === yearNum) {
         const mIdx = getMonth(jDate);
-        yearData[mIdx].revenue += calculateTotalLordoForContract(job);
+        const totalLordo = calculateTotalLordoForContract(job);
+        yearData[mIdx].revenue += totalLordo;
+
+        // Calcolo residui e insoluti per il grafico mensile in modo analitico
+        const initial = job.initialPayment || 0;
+        const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+        const collected = initial + extraPayments + paidInstallments;
+        const residual = Math.max(0, totalLordo - collected);
+
+        if (residual > 0.01) {
+          const daysPassed = differenceInDays(now, jDate);
+          const hasPlan = job.installments && job.installments.length > 0;
+          if (daysPassed > 60 && !hasPlan) {
+            yearData[mIdx].overdue += residual;
+          } else {
+            yearData[mIdx].pending += residual;
+          }
+        }
       }
     });
 
@@ -697,11 +727,11 @@ export default function DashboardPage() {
               <CardTitle className="text-xl font-black flex items-center gap-3 uppercase tracking-tighter">
                 <BarChart3 className="h-7 w-7 text-primary-foreground/80" /> Andamento Fatturato Mensile
               </CardTitle>
-              <CardDescription className="text-[10px] font-bold uppercase text-slate-400">Analisi comparativa del fatturato lordo per mese (inclusa IVA 22%)</CardDescription>
+              <CardDescription className="text-[10px] font-bold uppercase text-slate-400">Analisi comparativa del fatturato lordo, residui e insoluti (IVA reale per riga)</CardDescription>
             </div>
             
             <div className="flex items-center gap-4 bg-white/10 p-2 rounded-2xl border border-white/10">
-              <Label className="text-[10px] font-black uppercase text-white/60 ml-2">Seleziona Anno Analisi</Label>
+              <Label className="text-[10px] font-black uppercase text-white/60 ml-2">Anno Analisi</Label>
               <Select value={selectedYear} onValueChange={setSelectedYear}>
                 <SelectTrigger className="w-[120px] h-9 bg-white border-none text-slate-900 font-black text-xs rounded-xl">
                   <SelectValue />
@@ -724,6 +754,14 @@ export default function DashboardPage() {
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
                         <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                       </linearGradient>
+                      <linearGradient id="colorPending" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                      </linearGradient>
+                      <linearGradient id="colorOverdue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                      </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis 
@@ -743,20 +781,33 @@ export default function DashboardPage() {
                     <Area 
                       type="monotone" 
                       dataKey="revenue" 
+                      name="Fatturato Lordo"
                       stroke="#10b981" 
                       strokeWidth={4}
                       fillOpacity={1} 
                       fill="url(#colorRev)" 
                       animationDuration={1500}
-                    >
-                      <LabelList 
-                        dataKey="revenue" 
-                        position="top" 
-                        formatter={(val: any) => val > 0 ? `€${val.toLocaleString('it-IT')}` : ''}
-                        style={{ fontSize: '10px', fontWeight: '900', fill: '#059669' }} 
-                        offset={15}
-                      />
-                    </Area>
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="pending" 
+                      name="Residuo"
+                      stroke="#3b82f6" 
+                      strokeWidth={2}
+                      fillOpacity={1} 
+                      fill="url(#colorPending)" 
+                      animationDuration={1500}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="overdue" 
+                      name="Insoluto"
+                      stroke="#ef4444" 
+                      strokeWidth={2}
+                      fillOpacity={1} 
+                      fill="url(#colorOverdue)" 
+                      animationDuration={1500}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </ChartContainer>
@@ -765,11 +816,15 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-12 border-t pt-8">
               {monthlyRevenueData.map((m, i) => (
                 <div key={i} className={cn(
-                  "p-4 rounded-2xl border text-center transition-all",
-                  m.revenue > 0 ? "bg-green-50/50 border-green-100" : "bg-slate-50 border-slate-100 opacity-40"
+                  "p-4 rounded-2xl border transition-all",
+                  m.revenue > 0 ? "bg-white border-slate-100 shadow-sm" : "bg-slate-50 border-slate-100 opacity-40"
                 )}>
                   <p className="text-[10px] font-black uppercase text-slate-400 mb-1">{m.month}</p>
-                  <p className="text-sm font-black text-slate-800">€{m.revenue.toLocaleString('it-IT')}</p>
+                  <div className="space-y-1">
+                    <p className="text-xs font-black text-slate-800">Tot: €{m.revenue.toLocaleString('it-IT')}</p>
+                    {m.pending > 0 && <p className="text-[9px] font-bold text-blue-600">Res: €{m.pending.toLocaleString('it-IT')}</p>}
+                    {m.overdue > 0 && <p className="text-[9px] font-bold text-red-600">Ins: €{m.overdue.toLocaleString('it-IT')}</p>}
+                  </div>
                 </div>
               ))}
             </div>
@@ -860,7 +915,7 @@ export default function DashboardPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Altre modali (nuovi clienti, task, scadenze, risoluzione) rimangono invariate per continuità */}
+        {/* MODALE NUOVI CLIENTI */}
         <Dialog open={isClientsModalOpen} onOpenChange={setIsClientsModalOpen}>
           <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-indigo-50/50 shrink-0">
@@ -915,7 +970,7 @@ export default function DashboardPage() {
               </div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolveMessage(e.target.value)} /></div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Allegati</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleFileChange} /></div>
                 <div className="grid grid-cols-1 gap-2">
