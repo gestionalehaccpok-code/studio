@@ -239,7 +239,8 @@ export default function WorkPlansPage() {
       const totalLordo = calculateTotalLordoForContract(j);
       const initial = j.initialPayment || 0;
       const extraPayments = (j.payments || []).reduce((acc, p) => acc + p.amount, 0);
-      const paidInstallments = (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + i.amount, 0);
+      // CORREZIONE chirurgica ReferenceError i -> inst
+      const paidInstallments = (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
       const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
       if (residual > 0.01) {
