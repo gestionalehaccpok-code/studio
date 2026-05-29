@@ -383,6 +383,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           assignmentNotes: item.assignmentNotes || "",
           suggestedPoint: item.suggestedPoint || "",
           serviceId: item.serviceId,
+          analysisId: item.analysisId,
+          analysisName: item.analysisName,
           isSampling,
           taxRate: item.taxRate || 22,
           isPlannedInWorkPlan: workPlans.some(p => p.status !== 'completed' && p.itemIds?.includes(`${job.id}-${index}`))
@@ -524,8 +526,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const initialInspectionData: InspectionData = { tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] };
     
     sel.forEach(m => {
-      const aId = (m as any).analysisId || "";
-      let aName = (m as any).analysisName || m.serviceName;
+      const aId = m.analysisId || "";
+      let aName = m.analysisName || m.serviceName;
       if (m.serviceId === 'TAMPONI') {
         const found = inspectionSettings.tamponi.find(opt => opt.id === aId);
         if (found) aName = found.name;
@@ -1270,48 +1272,204 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {/* Modal Emetti Verbale Wizard */}
         <Dialog open={isReportWizardOpen} onOpenChange={setIsReportWizardOpen}>
-          <DialogContent className="sm:max-w-[900px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
              <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
-               <div className="flex items-center gap-4">
-                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div>
-                 <div><DialogTitle className="text-2xl font-black">Emissione Verbale</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Step {reportStep} di 5</p></div>
-               </div>
+               <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                    <ClipboardCheck className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Emissione Verbale Ispezione</DialogTitle>
+                    <p className="text-xs text-primary font-bold uppercase">Step {reportStep} di 5</p>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  {[1,2,3,4,5].map(s => (
+                    <div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= reportStep ? "bg-primary" : "bg-slate-200")} />
+                  ))}
+                </div>
+              </div>
              </DialogHeader>
-             <div className="flex-1 overflow-hidden bg-white">
+             <div className="flex-1 overflow-hidden bg-slate-50/30">
                 {reportStep === 1 && (
-                  <ScrollArea className="h-full p-10"><div className="space-y-6 max-w-2xl mx-auto"><div className="space-y-2"><Label className="text-[11px] font-black uppercase text-slate-400">Data Sopralluogo</Label><Input type="date" value={reportDate||""} onChange={e=>setReportDate(e.target.value)} className="h-12 text-lg font-black bg-slate-50 border-none shadow-inner" /></div><div className="space-y-2"><Label className="text-[11px] font-black uppercase text-slate-400">Relazione Tecnica / Note</Label><div className="flex justify-end mb-2"><Button variant="ghost" size="sm" className="h-8 text-[9px] font-black uppercase gap-1.5 text-primary bg-primary/5 rounded-lg" onClick={async ()=>{if(!reportNotes)return; setIsSuggesting(true); try{const res=await populateInspectionReport({reportDetails:reportNotes}); setReportNotes(res.populatedReport); toast({title:"Testo Ottimizzato"});}catch(e){}finally{setIsSuggesting(false);}}} disabled={isSuggesting}>{isSuggesting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} Ottimizza con AI</Button></div><Textarea value={reportNotes||""} onChange={e=>setReportNotes(e.target.value)} placeholder="Descrivi il sopralluogo..." className="min-h-[250px] bg-slate-50 border-none shadow-inner p-4 text-base" /></div></div></ScrollArea>
+                  <ScrollArea className="h-full p-10">
+                    <div className="max-w-4xl mx-auto space-y-10 pb-12">
+                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
+                        <div className="space-y-4">
+                          <Label className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                            <Calendar className="h-4 w-4" /> Data del Sopralluogo
+                          </Label>
+                          <Input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value)} className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-primary text-xl px-6" />
+                        </div>
+                        <Separator className="bg-slate-100" />
+                        <div className="space-y-6">
+                          <Label className="text-[11px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
+                            <Building2 className="h-4 w-4" /> Committente Selezionato
+                          </Label>
+                          <div className="p-6 rounded-[2rem] border-2 border-primary bg-primary/5 ring-2 ring-primary/10 flex items-center justify-between">
+                            <div className="min-w-0 pr-4">
+                              <p className="font-black text-sm uppercase text-slate-800 truncate">{selectedClient.name}</p>
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-1">
+                                <MapPin className="h-3.5 w-3.5" /> {selectedClient.address}, {selectedClient.city} ({selectedClient.province})
+                              </p>
+                            </div>
+                            <CheckCircle2 className="h-6 w-6 text-primary" />
+                          </div>
+                        </div>
+                      </Card>
+                    </div>
+                  </ScrollArea>
                 )}
                 {reportStep === 2 && (
-                  <ScrollArea className="h-full p-10"><div className="space-y-6 max-w-4xl mx-auto"><h3 className="text-xl font-black uppercase tracking-tight mb-8">Checklist di Conformità</h3>{inspectionData.checklist.map((it, idx)=>(
-                    <Card key={idx} className="p-6 rounded-2xl border-none bg-slate-50 shadow-sm flex items-center justify-between gap-6 mb-4">
-                      <div className="flex-1 min-w-0"><p className="text-sm font-black uppercase text-slate-700 leading-tight">{it.label}</p><Input placeholder="Note..." className="h-8 text-[10px] mt-2 bg-white border-none shadow-sm" value={it.notes||""} onChange={e=>{const next={...inspectionData}; next.checklist[idx].notes=e.target.value; setInspectionData(next);}} /></div>
-                      <RadioGroup value={it.status} onValueChange={(v:any)=>{const next={...inspectionData}; next.checklist[idx].status=v; setInspectionData(next);}} className="flex gap-2">
-                        <div className={cn("px-4 py-2 rounded-xl cursor-pointer text-[9px] font-black uppercase border-2 transition-all", it.status==='conforme' ? "bg-green-600 border-green-600 text-white" : "bg-white border-slate-100 text-slate-400")} onClick={()=>{const n={...inspectionData}; n.checklist[idx].status='conforme'; setInspectionData(n);}}>Conf.</div>
-                        <div className={cn("px-4 py-2 rounded-xl cursor-pointer text-[9px] font-black uppercase border-2 transition-all", it.status==='non_conforme' ? "bg-red-600 border-red-600 text-white" : "bg-white border-slate-100 text-slate-400")} onClick={()=>{const n={...inspectionData}; n.checklist[idx].status='non_conforme'; setInspectionData(n);}}>Non Conf.</div>
-                      </RadioGroup>
-                    </Card>
-                  ))}</div></ScrollArea>
+                  <ScrollArea className="h-full p-10">
+                    <div className="space-y-6 pb-12 max-w-4xl mx-auto">
+                      <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2 mb-4">
+                        <ListChecks className="h-5 w-5 text-primary" /> Checklist di Conformità
+                      </h3>
+                      {inspectionData.checklist.map((item, idx) => (
+                        <Card key={idx} className="rounded-[2rem] border-none shadow-lg bg-white overflow-hidden group hover:ring-2 ring-primary/5 transition-all">
+                          <CardContent className="p-8 flex flex-col md:flex-row items-center justify-between gap-8">
+                            <div className="flex-1 space-y-3 w-full">
+                              <p className="text-base font-black uppercase text-slate-800 leading-tight">{item.label}</p>
+                              <Input placeholder="Aggiungi osservazioni..." className="h-10 text-[11px] font-medium bg-slate-50 border-none shadow-inner rounded-xl px-4" value={item.notes || ""} onChange={(e) => { const nl = [...inspectionData.checklist]; nl[idx].notes = e.target.value; setInspectionData({...inspectionData, checklist: nl}); }} />
+                            </div>
+                            <RadioGroup value={item.status} onValueChange={(v: any) => { const nl = [...inspectionData.checklist]; nl[idx].status = v; setInspectionData({...inspectionData, checklist: nl}); }} className="flex gap-3 shrink-0">
+                              <div className={cn("px-6 py-3 rounded-2xl cursor-pointer border-2 transition-all text-center min-w-[120px]", item.status === 'conforme' ? "bg-green-600 border-green-600 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'conforme'; setInspectionData({...inspectionData, checklist: nl}); }}>
+                                <Label className="text-[10px] font-black uppercase cursor-pointer tracking-widest">Conforme</Label>
+                              </div>
+                              <div className={cn("px-6 py-3 rounded-2xl cursor-pointer border-2 transition-all text-center min-w-[120px]", item.status === 'non_conforme' ? "bg-red-600 border-red-600 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'non_conforme'; setInspectionData({...inspectionData, checklist: nl}); }}>
+                                <Label className="text-[10px] font-black uppercase cursor-pointer tracking-widest">Non Conf.</Label>
+                              </div>
+                            </RadioGroup>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </ScrollArea>
                 )}
                 {reportStep === 3 && (
                   <ScrollArea className="h-full p-10">
                     <div className="max-w-5xl mx-auto space-y-12 pb-20">
                       <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Tampone</Button></div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.tamponi.map((t, i) => (
-                          <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
-                        ))}</div>
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                            <FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})
+                          </h4>
+                          <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-primary text-primary" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}>
+                            <Plus className="h-4 w-4" /> Aggiungi Tampone
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {inspectionData.tamponi.map((t, i) => (
+                            <Card key={t.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                              <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                              <div className="space-y-6">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
+                                  <Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}>
+                                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
+                                    <SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id} className="font-bold text-xs">{a.name}</SelectItem>)}</SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                    <Input placeholder="es. Bancone..." value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-medium text-xs" />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                    <Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
+                                  </div>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
                       </div>
+
                       <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-blue-200 text-blue-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Acqua</Button></div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.prelieviAcqua.map((w, i) => (
-                          <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-3 gap-4"><div><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div><Label className="text-[10px] font-black uppercase">Temp.</Label><Input type="number" step="0.1" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none text-blue-600 font-bold" /></div><div><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
-                        ))}</div>
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
+                            <Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})
+                          </h4>
+                          <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-blue-200 text-blue-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: "" }] })}>
+                            <Plus className="h-4 w-4" /> Aggiungi Acqua
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {inspectionData.prelieviAcqua.map((w, i) => (
+                            <Card key={w.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                              <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                              <div className="space-y-6">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
+                                  <Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}>
+                                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
+                                    <SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id} className="font-bold text-xs">{a.name}</SelectItem>)}</SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="grid grid-cols-3 gap-4">
+                                  <div className="col-span-1 space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                    <Input placeholder="es. Cucina..." value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-medium text-xs" />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Temp. (&deg;C)</Label>
+                                    <Input type="number" step="0.1" placeholder="0.0" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-blue-600 text-xs" />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                    <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
+                                  </div>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
                       </div>
+
                       <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-orange-600 tracking-widest flex items-center gap-2"><Pizza className="h-5 w-5" /> Matrici Alimentari ({inspectionData.prelieviAlimenti.length})</h4><Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-orange-200 text-orange-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-4 w-4" /> Aggiungi Alimento</Button></div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{inspectionData.prelieviAlimenti.map((a, i) => (
-                          <Card key={a.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group"><Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}><Trash2 className="h-5 w-5" /></Button><div className="space-y-6"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(al => al.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}><SelectTrigger className="h-11 bg-slate-50 border-none"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{inspectionSettings.alimenti.map(al => <SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Punto</Label><Input value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase">Ora</Label><Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 bg-slate-50 border-none" /></div></div></div></Card>
-                        ))}</div>
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-sm font-black uppercase text-orange-600 tracking-widest flex items-center gap-2">
+                            <Pizza className="h-5 w-5" /> Prelievi Alimenti ({inspectionData.prelieviAlimenti.length})
+                          </h4>
+                          <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] gap-2 border-orange-200 text-orange-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}-${Math.random()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}>
+                            <Plus className="h-4 w-4" /> Aggiungi Alimento
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {inspectionData.prelieviAlimenti.map((a, i) => (
+                            <Card key={a.id} className="p-8 rounded-[2rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                              <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                              <div className="space-y-6">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
+                                  <Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}>
+                                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
+                                    <SelectContent>{inspectionSettings.alimenti.map(al => <SelectItem key={al.id} value={al.id} className="font-bold text-xs">{al.name}</SelectItem>)}</SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                    <Input placeholder="es. Frigo n.1..." value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-medium text-xs" />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                    <Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs" />
+                                  </div>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </ScrollArea>
