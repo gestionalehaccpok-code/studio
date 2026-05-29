@@ -1024,6 +1024,26 @@ export default function ScadenzarioPage() {
                             {item.status === 'pending' && (<Button variant="ghost" size="icon" className="h-8 w-8 text-purple-600 hover:bg-purple-50" onClick={() => setItemToPlan(item)} title="Pianifica Intervento"><CalendarPlus className="h-4 w-4" /></Button>)}
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci"><Settings2 className="h-4 w-4" /></Button>
                             {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Rettifica"><FileEdit className="h-4 w-4" /></Button>}
+                            {isAdminOrOffice && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" title="Elimina Movimento">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Scadenza</AlertDialogTitle>
+                                    <AlertDialogDescription>Sei sicuro di voler eliminare questo movimento dallo scadenzario? Questa operazione rimuoverà definitivamente la pianificazione per il cliente <strong>{item.clientName}</strong>.</AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteItem(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
