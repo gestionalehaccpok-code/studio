@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useCallback, useMemo } from "react";
@@ -237,7 +236,7 @@ export default function DashboardLayout({ children, fullWidth = false }: { child
             </div>
           </div>
         </header>
-        <main className={cn("flex-1 p-6 md:p-8 overflow-y-auto w-full mx-auto", fullWidth ? "max-w-none px-4 md:px-6" : "max-w-7xl")}>
+        <main className="flex-1 p-6 md:p-8 overflow-y-auto w-full mx-auto max-w-none px-4 md:px-6">
           {children}
         </main>
       </SidebarInset>
