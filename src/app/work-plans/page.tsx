@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -240,7 +239,7 @@ export default function WorkPlansPage() {
       const totalLordo = calculateTotalLordoForContract(j);
       const initial = j.initialPayment || 0;
       const extraPayments = (j.payments || []).reduce((acc, p) => acc + p.amount, 0);
-      const paidInstallments = (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
+      const paidInstallments = (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + i.amount, 0);
       const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
       if (residual > 0.01) {
@@ -430,15 +429,23 @@ export default function WorkPlansPage() {
     toast({ title: archive ? "Piano archiviato" : "Piano ripristinato" });
   };
 
-  const moveItem = (listId: string, idx: number, direction: 'up' | 'down') => {
-    if (!viewingPlan) return;
-    const items = [...(viewingPlan.itemIds || [])];
-    if (direction === 'up' && idx > 0) {
-      [items[idx], items[idx - 1]] = [items[idx - 1], items[idx]];
-    } else if (direction === 'down' && idx < items.length - 1) {
-      [items[idx], items[idx + 1]] = [items[idx + 1], items[idx]];
+  const moveItem = (listId: string, visualIdx: number, direction: 'up' | 'down') => {
+    if (!viewingPlan || !viewingPlan.itemIds) return;
+    
+    const targetVisualIdx = direction === 'up' ? visualIdx - 1 : visualIdx + 1;
+    if (targetVisualIdx < 0 || targetVisualIdx >= viewingPlanItems.length) return;
+
+    const currentId = viewingPlanItems[visualIdx].uniqueId;
+    const targetId = viewingPlanItems[targetVisualIdx].uniqueId;
+
+    const nextItemIds = [...viewingPlan.itemIds];
+    const currentPos = nextItemIds.indexOf(currentId);
+    const targetPos = nextItemIds.indexOf(targetId);
+
+    if (currentPos !== -1 && targetPos !== -1) {
+      [nextItemIds[currentPos], nextItemIds[targetPos]] = [nextItemIds[targetPos], nextItemIds[currentPos]];
+      updateWorkPlan(listId, { itemIds: nextItemIds });
     }
-    updateWorkPlan(listId, { itemIds: items });
   };
 
   const handleAddManualItem = () => {
@@ -557,13 +564,6 @@ export default function WorkPlansPage() {
       </html>
     `);
     printWindow.document.close();
-  };
-
-  const safeFormatDate = (dateStr: string) => {
-    if (!dateStr || !isValid(parseISO(dateStr))) return "—";
-    try {
-      return format(parseISO(dateStr), "dd-MM-yyyy");
-    } catch (e) { return "—"; }
   };
 
   const currentDetailItem = useMemo(() => {
@@ -821,7 +821,7 @@ export default function WorkPlansPage() {
                               <TableCell>
                                 <div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                   <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'up')} disabled={idx===0}><ChevronUp className="h-4 w-4" /></Button>
-                                  <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'down')} disabled={idx===viewingPlan!.itemIds.length-1}><ChevronDown className="h-4 w-4" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 p-0 text-slate-400 hover:text-primary" onClick={()=>moveItem(viewingPlan!.id, idx, 'down')} disabled={idx===viewingPlanItems.length-1}><ChevronDown className="h-4 w-4" /></Button>
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -963,4 +963,3 @@ export default function WorkPlansPage() {
     </DashboardLayout>
   );
 }
-
