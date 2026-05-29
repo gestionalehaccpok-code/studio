@@ -762,20 +762,6 @@ function ContrattiContent() {
     setTargetTemplateContractId(null);
   };
 
-  const handleRemoveCheckItem = (contractId: string, itemIdx: number | 'global', checkId: string) => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).filter((c: any) => c.id !== checkId);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
-      updateJob(contractId, { items: nextItems });
-    }
-  };
-
   const handleSaveContract = async (status: 'active' | 'draft') => {
     if (!currentUserProfile) return;
     let targetClientId = newContractData.clientId;
@@ -874,25 +860,36 @@ function ContrattiContent() {
   };
 
   const handleAddInstallment = () => {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
-    toast({ title: "Nuova rata aggiunta" });
-  };
-
-  const handleUpdateInstallment = (idx: number, updates: Partial<Installment>) => {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || [])];
-    nextInst[idx] = { ...nextInst[idx], ...updates };
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
+    if (selectedPaymentContract) {
+      const nextInst = [...(selectedPaymentContract.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
+      updateJob(selectedPaymentContract.id, { installments: nextInst });
+      toast({ title: "Nuova rata aggiunta" });
+    }
   };
 
   const handleRemoveInstallment = (idx: number) => {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || [])];
-    nextInst.splice(idx, 1);
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
-    toast({ title: "Rata rimosso dal piano" });
+    if (selectedPaymentContract) {
+      const nextInst = [...(selectedPaymentContract.installments || [])];
+      nextInst.splice(idx, 1);
+      updateJob(selectedPaymentContract.id, { installments: nextInst });
+      toast({ title: "Rata rimossa" });
+    }
+  };
+
+  const handleUpdateInstallment = (idx: number, updates: Partial<Installment>) => {
+    if (selectedPaymentContract) {
+      const nextInst = [...(selectedPaymentContract.installments || [])];
+      nextInst[idx] = { ...nextInst[idx], ...updates };
+      updateJob(selectedPaymentContract.id, { installments: nextInst });
+    }
+  };
+
+  const handleRemovePaymentEntry = (payId: string) => {
+    if (selectedPaymentContract) {
+      const nextPayments = (selectedPaymentContract.payments || []).filter(p => p.id !== payId);
+      updateJob(selectedPaymentContract.id, { payments: nextPayments });
+      toast({ title: "Pagamento rimosso" });
+    }
   };
 
   const handleToggleInstallmentPaid = (instIdx: number) => {
@@ -911,20 +908,10 @@ function ContrattiContent() {
     const amount = parseFloat(newPaymentAmount);
     if (isNaN(amount) || amount <= 0) return;
     const nextPayments = [...(selectedPaymentContract.payments || []), { id: `PAY-${Date.now()}`, date: newPaymentDate, amount, method: newPaymentMethod, note: newPaymentNote }];
-    const totalPaid = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+    const totalPaid = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((i, acc) => i.amount + acc, 0);
     const newStatus = totalPaid >= calculateTotalLordoForContract(selectedPaymentContract) - 0.01 ? 'saldato' : 'parziale';
     updateJob(selectedPaymentContract.id, { payments: nextPayments, paymentStatus: newStatus as PaymentStatus });
     setNewPaymentAmount(""); setNewPaymentNote(""); toast({ title: "Pagamento Registrato" });
-  };
-
-  const handleRemovePaymentEntry = (payId: string) => {
-    if (!selectedPaymentContract) return;
-    const nextPayments = (selectedPaymentContract.payments || []).filter(p => p.id !== payId);
-    const totalPaid = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => i.amount + iAcc, 0);
-    const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
-    const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
-    updateJob(selectedPaymentContract.id, { payments: nextPayments, paymentStatus: newStatus as PaymentStatus });
-    toast({ title: "Movimento rimosso" });
   };
 
   const handleUploadWizardAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1172,6 +1159,43 @@ function ContrattiContent() {
     const rect = canvasRef.current.getBoundingClientRect(); const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX; const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
     ctx.lineTo(clientX - rect.left, clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX - rect.left, clientY - rect.top); setHasSignature(true);
   };
+
+  function handleConfirmSuspension() {
+    if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
+    const job = allJobs.find(j => j.id === targetContractId);
+    if (!job || !job.items) return;
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    nextItems[targetItemIdx] = { ...nextItems[targetItemIdx], status: 'suspended', suspensionInfo: { reason: suspensionData.trim(), date: format(new Date(), 'dd-MM-yyyy HH:mm'), authorId: currentUserProfile.id } };
+    updateJob(targetContractId, { items: nextItems });
+    const client = allClients.find(c => c.id === job.clientId);
+    addNotification({ title: "Sospensione Lavorazione", message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, type: 'suspension', metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, reason: suspensionData.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, consultantId: job.createdBy } });
+    setIsSuspensionModalOpen(false); setTargetContractId(null); setTargetItemIdx(null); setSuspensionReason(""); toast({ title: "Sospensione Segnalata" });
+  }
+
+  function handleResolveResolve() {
+     if (!targetResolveContractId || !resolutionMessage.trim() || !currentUserProfile) return;
+     setIsResolving(true);
+     const job = allJobs.find(j => j.id === targetResolveContractId);
+     if (!job) return;
+     const nextItems = (job.items || []).map(it => it.status === 'suspended' ? {...it, status: 'in_progress' as const} : it);
+     const newRes: ResolutionEntry = { id: `RES-${Date.now()}`, message: resolutionMessage.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, createdAt: format(new Date(), 'dd-MM-yyyy HH:mm'), files: [] };
+     updateJob(job.id, { items: nextItems, resolutions: [...(job.resolutions||[]), newRes] });
+     setIsResolveModalOpen(false); setResolutionMessage(""); setTargetResolveContractId(null); setIsResolving(false);
+     toast({ title: "Sospensione Risolta" });
+  }
+
+  function handleRemoveCheckItem(contractId: string, itemIdx: number | 'global', checkId: string) {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+      updateJob(contractId, { items: nextItems });
+    }
+  }
 
   const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
@@ -1905,72 +1929,6 @@ function ContrattiContent() {
       </div>
     </DashboardLayout>
   );
-
-  function handleConfirmSuspension() {
-    if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
-    const job = allJobs.find(j => j.id === targetContractId);
-    if (!job || !job.items) return;
-    const nextItems = JSON.parse(JSON.stringify(job.items));
-    nextItems[targetItemIdx] = { ...nextItems[targetItemIdx], status: 'suspended', suspensionInfo: { reason: suspensionData.trim(), date: format(new Date(), 'dd-MM-yyyy HH:mm'), authorId: currentUserProfile.id } };
-    updateJob(targetContractId, { items: nextItems });
-    const client = allClients.find(c => c.id === job.clientId);
-    addNotification({ title: "Sospensione Lavorazione", message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, type: 'suspension', metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, reason: suspensionData.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, consultantId: job.createdBy } });
-    setIsSuspensionModalOpen(false); setTargetContractId(null); setTargetItemIdx(null); setSuspensionReason(""); toast({ title: "Sospensione Segnalata" });
-  }
-
-  function handleResolveResolve() {
-     if (!targetResolveContractId || !resolutionMessage.trim() || !currentUserProfile) return;
-     setIsResolving(true);
-     const job = allJobs.find(j => j.id === targetResolveContractId);
-     if (!job) return;
-     const nextItems = (job.items || []).map(it => it.status === 'suspended' ? {...it, status: 'in_progress' as const} : it);
-     const newRes: ResolutionEntry = { id: `RES-${Date.now()}`, message: resolutionMessage.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, createdAt: format(new Date(), 'dd-MM-yyyy HH:mm'), files: [] };
-     updateJob(job.id, { items: nextItems, resolutions: [...(job.resolutions||[]), newRes] });
-     setIsResolveModalOpen(false); setResolutionMessage(""); setTargetResolveContractId(null); setIsResolving(false);
-     toast({ title: "Sospensione Risolta" });
-  }
-
-  function handleAddInstallment() {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
-    toast({ title: "Nuova rata aggiunta" });
-  }
-
-  function handleRemoveInstallment(idx: number) {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || [])];
-    nextInst.splice(idx, 1);
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
-    toast({ title: "Rata rimossa" });
-  }
-
-  function handleUpdateInstallment(idx: number, updates: Partial<Installment>) {
-    if (!selectedPaymentContract) return;
-    const nextInst = [...(selectedPaymentContract.installments || [])];
-    nextInst[idx] = { ...nextInst[idx], ...updates };
-    updateJob(selectedPaymentContract.id, { installments: nextInst });
-  }
-
-  function handleRemovePaymentEntry(payId: string) {
-    if (!selectedPaymentContract) return;
-    const nextPayments = (selectedPaymentContract.payments || []).filter(p => p.id !== payId);
-    updateJob(selectedPaymentContract.id, { payments: nextPayments });
-    toast({ title: "Pagamento rimosso" });
-  }
-
-  function handleRemoveCheckItem(contractId: string, itemIdx: number | 'global', checkId: string) {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
-      updateJob(contractId, { items: nextItems });
-    }
-  }
 }
 
 export default function ContrattiPage() {
