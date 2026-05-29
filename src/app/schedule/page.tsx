@@ -775,15 +775,24 @@ export default function ScadenzarioPage() {
     currentItem.suggestedPoint = editSuggestedPoint;
     currentItem.duration = parseInt(editDuration) || 12;
 
+    // Logica Ricorsiva: attiva solo se lo stato viene settato a 'completed' e syncFuture è attivo
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed' && syncFuture) {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+      
+      // Controllo esistenza scadenza pendente per lo stesso servizio/corsista
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
+          // Se è la pratica corrente cerco nell'array aggiornato, altrimenti in j.items
           const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
-          return itemsToSearch.some(it => it.status === 'pending' && it.serviceId === currentItem.serviceId && ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)));
+          return itemsToSearch.some(it => 
+            it.status === 'pending' && 
+            it.serviceId === serviceId && 
+            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId))
+          );
         });
+
       if (!hasExistingPending) {
         nextItems.push({ 
           ...currentItem, 
