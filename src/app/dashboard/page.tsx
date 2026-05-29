@@ -201,9 +201,11 @@ export default function DashboardPage() {
     const list: any[] = [];
     accessibleData.jobs.forEach(j => {
       if (j.status !== 'active' && j.status !== 'scheduled') return;
+      const client = clients.find(c => c.id === j.clientId);
+      if (!client || client.isArchived) return;
+
       j.items?.forEach((item, index) => {
         if (item.status === 'suspended') {
-          const client = clients.find(c => c.id === j.clientId);
           const consultant = users.find(u => u.id === j.createdBy);
           list.push({
             id: j.id,
@@ -224,20 +226,24 @@ export default function DashboardPage() {
 
   const myInProgressJobs = useMemo(() => {
     if (!currentUserProfile) return [];
-    return accessibleData.jobs.filter(j => 
-      (j.status === 'active' || j.status === 'scheduled') && 
+    return accessibleData.jobs.filter(j => {
+      const client = clients.find(c => c.id === j.clientId);
+      if (!client || client.isArchived) return false;
+      
+      return (j.status === 'active' || j.status === 'scheduled') && 
       (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) &&
       j.globalStatus !== 'completed' &&
-      !j.items?.some(it => it.status === 'suspended')
-    );
-  }, [accessibleData.jobs, currentUserProfile, myIdentityAliases]);
+      !j.items?.some(it => it.status === 'suspended');
+    });
+  }, [accessibleData.jobs, clients, currentUserProfile, myIdentityAliases]);
 
   const completedPracticesList = useMemo(() => {
-    return accessibleData.jobs.filter(j => 
-      (j.status === 'active' || j.status === 'archived') && 
-      j.globalStatus === 'completed'
-    );
-  }, [accessibleData.jobs]);
+    return accessibleData.jobs.filter(j => {
+      const client = clients.find(c => c.id === j.clientId);
+      if (!client || client.isArchived) return false;
+      return (j.status === 'active' || j.status === 'archived') && j.globalStatus === 'completed';
+    });
+  }, [accessibleData.jobs, clients]);
 
   const newClientsInPeriod = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return [];
@@ -245,7 +251,7 @@ export default function DashboardPage() {
     const end = endOfDay(parseISO(endDate));
 
     return accessibleData.clients.filter(c => {
-      if (!c.createdAt) return false;
+      if (!c.createdAt || c.isArchived) return false;
       const cDate = parseISO(c.createdAt);
       return isWithinInterval(cDate, { start, end });
     });
@@ -261,6 +267,8 @@ export default function DashboardPage() {
 
     accessibleData.jobs.filter(j => j.status === 'scheduled').forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return;
+
       job.items?.forEach((item, index) => {
         if (!item.plannedDeadline) return;
         const d = parseISO(item.plannedDeadline);
@@ -293,6 +301,9 @@ export default function DashboardPage() {
     
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return false;
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return false;
+      
       const jobDate = parseISO(job.startDate);
       return isWithinInterval(jobDate, { start, end });
     });
@@ -302,6 +313,9 @@ export default function DashboardPage() {
     let totalCollectedInPeriod = 0;
     accessibleData.jobs.forEach(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return;
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return;
+
       if (job.initialPayment && job.initialPayment > 0) {
         const jDate = parseISO(job.startDate);
         if (isWithinInterval(jDate, { start, end })) totalCollectedInPeriod += job.initialPayment;
@@ -328,11 +342,14 @@ export default function DashboardPage() {
 
     accessibleData.jobs.forEach(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return;
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return;
+
       if (job.status === 'active' || job.status === 'archived') {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -363,13 +380,20 @@ export default function DashboardPage() {
     ];
 
     return baseStats;
-  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList, newClientsInPeriod, deadlinesInPeriod, myInProgressJobs, myIdentityAliases, router]);
+  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList, newClientsInPeriod, deadlinesInPeriod, myInProgressJobs, myIdentityAliases, router, clients]);
 
   const officeStats = useMemo(() => {
     if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
     const activeOrScheduled = jobs.filter(j => j.status === 'active' || j.status === 'scheduled');
-    const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
-    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
+    
+    // Filter out jobs for archived clients
+    const validJobs = activeOrScheduled.filter(j => {
+      const client = clients.find(c => c.id === j.clientId);
+      return client && !client.isArchived;
+    });
+
+    const totalOfficeTasks = validJobs.filter(j => (j.globalAssignedToIds || []).length > 0).length;
+    const myTasks = validJobs.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
     
     return [
       { id: 'office_total', name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio", onClick: () => router.push('/office-tasks') },
@@ -377,12 +401,17 @@ export default function DashboardPage() {
       { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: PlayCircle, color: "text-indigo-600", bg: "bg-indigo-100", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
       { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: Trophy, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
     ];
-  }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice, myInProgressJobs, completedPracticesList, router]);
+  }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice, myInProgressJobs, completedPracticesList, router, clients]);
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
     
-    const activeAndArchived = accessibleData.jobs.filter(job => job.status === 'active' || job.status === 'archived');
+    const activeAndArchived = accessibleData.jobs.filter(job => {
+      if (job.status !== 'active' && job.status !== 'archived') return false;
+      const client = clients.find(c => c.id === job.clientId);
+      return client && !client.isArchived;
+    });
+
     const categoryStats: Record<string, { count: number, revenue: number }> = {};
     let totalItemsCount = 0;
 
@@ -419,6 +448,9 @@ export default function DashboardPage() {
     const end = endDate ? endOfDay(parseISO(endDate)) : new Date();
     const periodJobs = accessibleData.jobs.filter(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return false;
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return false;
+      
       const jobDate = parseISO(job.startDate);
       return isWithinInterval(jobDate, { start, end });
     });
@@ -454,6 +486,9 @@ export default function DashboardPage() {
 
     accessibleData.jobs.forEach(job => {
       if (job.status === 'draft' || job.status === 'scheduled') return;
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client || client.isArchived) return;
+
       const jDate = parseISO(job.startDate);
       if (getYear(jDate) === yearNum) {
         const mIdx = getMonth(jDate);
@@ -463,7 +498,7 @@ export default function DashboardPage() {
         // Calcolo residui e insoluti per il grafico mensile in modo analitico
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
         const collected = initial + extraPayments + paidInstallments;
         const residual = Math.max(0, totalLordo - collected);
 
@@ -480,7 +515,7 @@ export default function DashboardPage() {
     });
 
     return yearData;
-  }, [accessibleData.jobs, selectedYear, isMounted]);
+  }, [accessibleData.jobs, selectedYear, isMounted, clients]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -752,15 +787,15 @@ export default function DashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={monthlyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="colorRev" x1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
                         <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                       </linearGradient>
-                      <linearGradient id="colorPending" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="colorPending" x1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
                         <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
                       </linearGradient>
-                      <linearGradient id="colorOverdue" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="colorOverdue" x1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
                         <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
                       </linearGradient>
