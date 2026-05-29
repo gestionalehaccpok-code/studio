@@ -432,7 +432,7 @@ function ContrattiContent() {
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
     if (activeListTab === 'active') baseJobs = baseJobs.filter(j => j.status === 'active');
     else if (activeListTab === 'drafts') baseJobs = baseJobs.filter(j => j.status === 'draft');
-    else baseJobs = baseJobs.filter(j => j.status === 'archivio' || j.status === 'archiviata');
+    else baseJobs = baseJobs.filter(j => j.status !== 'active' && j.status !== 'draft');
 
     return baseJobs.filter(j => {
       const client = allClients.find(c => c.id === j.clientId);
@@ -493,7 +493,8 @@ function ContrattiContent() {
     const foundItems: any[] = [];
     allJobs.filter(j => j.clientId === clientId && j.status === 'scheduled').forEach(job => {
       job.items?.forEach((item, index) => {
-        if (item.status === 'pending' && item.plannedDeadline) {
+        const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
+        if (!isSampling && item.status === 'pending' && item.plannedDeadline) {
           try {
             const dDate = parseISO(item.plannedDeadline);
             if (isValid(dDate) && isWithinInterval(dDate, { start: startRange, end: endRange })) {
@@ -524,7 +525,7 @@ function ContrattiContent() {
     selected.forEach(p => {
       if (!nextItems.some(existing => existing.serviceId === p.serviceId && existing.name === p.name)) {
         const srv = catalogServices.find(s => s.id === p.serviceId);
-        const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+        const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem)) : [];
         
         nextItems.push({
           serviceId: p.serviceId,
@@ -860,7 +861,7 @@ function ContrattiContent() {
       clientId: quote.clientId || "",
       items: quote.items.map(item => {
         const srv = catalogServices.find(s => s.id === item.serviceId);
-        const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+        const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem)) : [];
         return { ...item, operationalChecklist: checklist, status: 'pending' };
       }),
       adjustmentType: quote.adjustmentType,
@@ -899,7 +900,7 @@ function ContrattiContent() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     const isDone = !nextInst[instIdx].paid;
     nextInst[instIdx] = { ...nextInst[instIdx], paid: isDone, paidDate: isDone ? format(new Date(), 'dd-MM-yyyy') : undefined };
-    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+    const totalPaid = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInst.filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
     const newStatus = totalPaid >= calculateTotalLordoForContract(selectedPaymentContract) - 0.01 ? 'saldato' : 'parziale';
     updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: newStatus as PaymentStatus });
     toast({ title: isDone ? "Rata Saldata" : "Rata Ripristinata" });
@@ -1112,11 +1113,8 @@ function ContrattiContent() {
       setRectifyReason("");
       setTargetRectifyItem(null);
       toast({ title: "Richiesta Inviata" });
-    } catch (err) {
-      toast({ title: "Errore Invio", variant: "destructive" });
-    } finally {
-      setIsSendingRectify(false);
-    }
+    } catch (err) { toast({ title: "Errore Invio", variant: "destructive" }); }
+    finally { setIsSendingRectify(false); }
   };
 
   const resetWizard = () => {
@@ -1151,8 +1149,8 @@ function ContrattiContent() {
   const handleSaveDetailNotes = () => {
     if (!selectedViewContract) return;
     setIsSavingNotes(true);
-    updateJob(selectedViewContract.id, { technicalDeadline: detailTechnicalDeadline });
-    setTimeout(() => { setIsSavingNotes(false); toast({ title: "Scadenza Tecnica Aggiornata" }); }, 500);
+    updateJob(selectedViewContract.id, { technicalDeadline: detailTechnicalDeadline, officeNotes: detailOfficeNotes });
+    setTimeout(() => { setIsSavingNotes(false); toast({ title: "Dati pratica salvati" }); }, 500);
   };
 
   const handleDuplicateItemInWizard = (idx: number) => {
@@ -1292,7 +1290,7 @@ function ContrattiContent() {
                   <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-6 pb-12"><div className="flex items-center justify-between px-2 mb-4"><h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Configurazione Righe Pratica</h3><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => setIsTraineeSelectionModalOpen(true)}><Import className="h-4 w-4" /> Copia Partecipanti</Button></div>{(newContractData.items || []).map((item, idx) => {
                     const isFormazione = item.name.toLowerCase().includes('corso');
                     return (
-                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-8 relative overflow-hidden"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8"><div className="flex-1 min-w-0"><p className="font-black uppercase text-base text-slate-800 mb-1">{item.name}</p><div className="flex items-center gap-2"><Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate || 22}%</Badge></div><RadioGroup value={item.trainingType || 'nuova'} onValueChange={(v:any)=>setNewContractData({...newContractData, items: (newContractData.items||[]).map((it,i)=>i===idx ? {...it, trainingType:v} : it)})} className="flex gap-4 mt-3"><div className="flex items-center space-x-2"><RadioGroupItem value="nuova" id={`new-${idx}`} /><Label htmlFor={`new-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Nuovo</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="rinnovo" id={`renew-${idx}`} /><Label htmlFor={`renew-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Rinnovo</Label></div></RadioGroup></div><div className="flex items-center gap-8 shrink-0"><div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setNewContractData({...newContractData, items:next});}} /></div><div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setNewContractData({...newContractData, items:next});}} /></div><div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>handleDuplicateItemInWizard(idx)}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div></div></div>{isFormazione && (<div className="pt-6 border-t border-dashed space-y-6"><div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-blue-600 text-blue-600" onClick={() => { setTargetSelectionItemIdx(idx); setIsTraineeSelectionModalOpen(true); }}><Import className="h-3 w-3" /> Copia</Button></div></div><div className="p-6 rounded-3xl border border-dashed bg-slate-50/50 space-y-4"><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole || ""} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div></div><Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={() => handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx === idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button></div>{item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (<div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t hover:ring-2 ring-primary/5 transition-all"><div className="min-w-0 pr-2"><div className="flex items-center gap-2"><p className="text-xs font-black uppercase truncate">{t.name}</p>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole || "—"} • {t.birthPlace || "—"} ({t.birthDate || "—"})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary rounded-lg" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setNewContractData({...newContractData, items: n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div>)}</div>)}</Card>
+                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-8 relative overflow-hidden"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8"><div className="flex-1 min-w-0"><p className="font-black uppercase text-base text-slate-800 mb-1">{item.name}</p><div className="flex items-center gap-2"><Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate || 22}%</Badge></div><RadioGroup value={item.trainingType || 'nuova'} onValueChange={(v:any)=>setNewContractData({...newContractData, items: (newContractData.items||[]).map((it,i)=>i===idx ? {...it, trainingType:v} : it)})} className="flex gap-4 mt-3"><div className="flex items-center space-x-2"><RadioGroupItem value="nuova" id={`new-${idx}`} /><Label htmlFor={`new-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Nuovo</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="rinnovo" id={`renew-${idx}`} /><Label htmlFor={`renew-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Rinnovo</Label></div></RadioGroup></div><div className="flex items-center gap-8 shrink-0"><div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setNewContractData({...newContractData, items:next});}} /></div><div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setNewContractData({...newContractData, items:next});}} /></div><div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>handleDuplicateItemInWizard(idx)}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div></div></div>{isFormazione && (<div className="pt-6 border-t border-dashed space-y-6"><div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan</Button><Button variant="outline" size="sm" className="h-8 rounded-bold text-[10px] uppercase gap-2 border-blue-600 text-blue-600" onClick={() => { setTargetSelectionItemIdx(idx); setIsTraineeSelectionModalOpen(true); }}><Import className="h-3 w-3" /> Copia</Button></div></div><div className="p-6 rounded-3xl border border-dashed bg-slate-50/50 space-y-4"><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole || ""} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div><div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div></div><Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={() => handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx === idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button></div>{item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (<div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t hover:ring-2 ring-primary/5 transition-all"><div className="min-w-0 pr-2"><div className="flex items-center gap-2"><p className="text-xs font-black uppercase truncate">{t.name}</p>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole || "—"} • {t.birthPlace || "—"} ({t.birthDate || "—"})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary rounded-lg" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setNewContractData({...newContractData, items: n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div>)}</div>)}</Card>
                     );})}</div></ScrollArea>
                 )}
                 {wizardStep === 4 && (
@@ -1314,9 +1312,9 @@ function ContrattiContent() {
                           <Select value={newContractData.paymentMethod || "bonifico"} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}>
                             <SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger>
                             <SelectContent>
+                              <SelectItem value="bonifico">Bonifico</SelectItem>
                               <SelectItem value="contanti">Contanti</SelectItem>
                               <SelectItem value="assegno">Assegno</SelectItem>
-                              <SelectItem value="bonifico">Bonifico</SelectItem>
                               <SelectItem value="woocommerce">Woocommerce</SelectItem>
                               <SelectItem value="stripe">Stripe</SelectItem>
                               <SelectItem value="ts_pay">TS Pay</SelectItem>
@@ -1693,7 +1691,11 @@ function ContrattiContent() {
                       <CardContent className="p-6">
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                           {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                            <div key={u.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedOperationalContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} onClick={() => toggleAssignment(selectedOperationalContract.id, u.id)}>
+                            <div 
+                              key={u.id} 
+                              className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedOperationalContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} 
+                              onClick={() => toggleAssignment(selectedOperationalContract.id, u.id)}
+                            >
                               <Checkbox checked={(selectedOperationalContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(selectedOperationalContract.id, u.id)} />
                               <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
                             </div>
@@ -1817,7 +1819,7 @@ function ContrattiContent() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveResolve} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveResolve} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1926,6 +1928,48 @@ function ContrattiContent() {
      updateJob(job.id, { items: nextItems, resolutions: [...(job.resolutions||[]), newRes] });
      setIsResolveModalOpen(false); setResolutionMessage(""); setTargetResolveContractId(null); setIsResolving(false);
      toast({ title: "Sospensione Risolta" });
+  }
+
+  function handleAddInstallment() {
+    if (!selectedPaymentContract) return;
+    const nextInst = [...(selectedPaymentContract.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
+    updateJob(selectedPaymentContract.id, { installments: nextInst });
+    toast({ title: "Nuova rata aggiunta" });
+  }
+
+  function handleRemoveInstallment(idx: number) {
+    if (!selectedPaymentContract) return;
+    const nextInst = [...(selectedPaymentContract.installments || [])];
+    nextInst.splice(idx, 1);
+    updateJob(selectedPaymentContract.id, { installments: nextInst });
+    toast({ title: "Rata rimossa" });
+  }
+
+  function handleUpdateInstallment(idx: number, updates: Partial<Installment>) {
+    if (!selectedPaymentContract) return;
+    const nextInst = [...(selectedPaymentContract.installments || [])];
+    nextInst[idx] = { ...nextInst[idx], ...updates };
+    updateJob(selectedPaymentContract.id, { installments: nextInst });
+  }
+
+  function handleRemovePaymentEntry(payId: string) {
+    if (!selectedPaymentContract) return;
+    const nextPayments = (selectedPaymentContract.payments || []).filter(p => p.id !== payId);
+    updateJob(selectedPaymentContract.id, { payments: nextPayments });
+    toast({ title: "Pagamento rimosso" });
+  }
+
+  function handleRemoveCheckItem(contractId: string, itemIdx: number | 'global', checkId: string) {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+      updateJob(contractId, { items: nextItems });
+    }
   }
 }
 
