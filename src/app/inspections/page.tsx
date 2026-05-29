@@ -49,7 +49,8 @@ import {
   Archive,
   RotateCcw,
   Pencil,
-  Sparkles
+  Sparkles,
+  Zap
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
@@ -61,12 +62,12 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { format, parse, isWithinInterval, startOfDay, endOfDay, parseISO } from "date-fns";
+import { format, parse, isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, addMonths, isValid } from "date-fns";
 import { InspectionReport, InspectionData, ChecklistItem } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -78,6 +79,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
@@ -89,6 +91,7 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
 ];
 
 function InspectionsContent() {
+  const { jobs: allJobs, updateJob } = useJobs();
   const { clients: allClients, isLoading: isClientsLoading } = useClients();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { user: authUser } = useUser();
@@ -129,6 +132,11 @@ function InspectionsContent() {
   const [hasSignature, setHasSignature] = useState(false);
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // AI Proposals States
+  const [isAiProposalOpen, setIsAiProposalOpen] = useState(false);
+  const [proposedSamplings, setProposedSamplings] = useState<any[]>([]);
+  const [selectedSamplingIds, setSelectedSamplingIds] = useState<string[]>([]);
 
   // OTP States
   const [randomOtp, setRandomOtp] = useState("");
@@ -218,6 +226,72 @@ function InspectionsContent() {
     
     return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid)));
   }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading]);
+
+  const checkScheduledSamplings = (clientId: string) => {
+    const now = new Date();
+    const startRange = startOfMonth(now);
+    const endRange = endOfMonth(addMonths(now, 2));
+
+    const foundItems: any[] = [];
+    allJobs.filter(j => j.clientId === clientId && j.status === 'scheduled').forEach(job => {
+      job.items?.forEach((item, index) => {
+        const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
+        if (isSampling && item.status === 'pending' && item.plannedDeadline) {
+          try {
+            const dDate = parseISO(item.plannedDeadline);
+            if (isValid(dDate) && isWithinInterval(dDate, { start: startRange, end: endRange })) {
+              foundItems.push({
+                ...item,
+                jobId: job.id,
+                itemIndex: index,
+                uniqueId: `${job.id}-${index}`
+              });
+            }
+          } catch(e) {}
+        }
+      });
+    });
+
+    if (foundItems.length > 0) {
+      setProposedSamplings(foundItems);
+      setSelectedSamplingIds(foundItems.map(i => i.uniqueId));
+      setIsAiProposalOpen(true);
+    }
+  };
+
+  const handleAddProposedSamplings = () => {
+    const selected = proposedSamplings.filter(i => selectedSamplingIds.includes(i.uniqueId));
+    const nextData = { ...inspectionData };
+    
+    selected.forEach(p => {
+      const aId = p.analysisId || "";
+      let aName = p.analysisName || p.name;
+      
+      if (p.serviceId === 'TAMPONI') {
+        const found = inspectionSettings.tamponi.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        if (!nextData.tamponi.some(t => t.id === p.id)) {
+           nextData.tamponi.push({ id: p.id || `T-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), description: "", pointDescription: p.suggestedPoint || "" });
+        }
+      } else if (p.serviceId === 'ACQUA') {
+        const found = inspectionSettings.acqua.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        if (!nextData.prelieviAcqua.some(w => w.id === p.id)) {
+          nextData.prelieviAcqua.push({ id: p.id || `W-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: p.suggestedPoint || "" });
+        }
+      } else if (p.serviceId === 'ALIMENTI') {
+        const found = inspectionSettings.alimenti.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        if (!nextData.prelieviAlimenti.some(a => a.id === p.id)) {
+          nextData.prelieviAlimenti.push({ id: p.id || `A-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: format(new Date(), 'HH:mm'), description: "", pointDescription: p.suggestedPoint || "" });
+        }
+      }
+    });
+    
+    setInspectionData(nextData);
+    setIsAiProposalOpen(false);
+    toast({ title: "Campionamenti Inseriti", description: `${selected.length} scadenze aggiunte al verbale.` });
+  };
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -339,6 +413,26 @@ function InspectionsContent() {
           authorName: currentUserProfile.name
         }
       });
+
+      // Update original scheduled items status to in_progress
+      if (selectedSamplingIds.length > 0) {
+        const updatesByJob: Record<string, number[]> = {};
+        proposedSamplings.filter(p => selectedSamplingIds.includes(p.uniqueId)).forEach(p => {
+          if (!updatesByJob[p.jobId]) updatesByJob[p.jobId] = [];
+          updatesByJob[p.jobId].push(p.itemIndex);
+        });
+        Object.entries(updatesByJob).forEach(([jobId, indices]) => {
+          const originalJob = allJobs.find(j => j.id === jobId);
+          if (originalJob && originalJob.items) {
+            const nextItems = [...originalJob.items];
+            indices.forEach(idx => {
+              if (nextItems[idx]) nextItems[idx] = { ...nextItems[idx], status: 'in_progress' };
+            });
+            updateJob(jobId, { items: nextItems });
+          }
+        });
+      }
+
       toast({ title: "Verbale Finalizzato" });
     }
 
@@ -413,6 +507,8 @@ function InspectionsContent() {
     setRandomOtp(""); 
     setEnteredOtp(""); 
     setOtpSent(false);
+    setProposedSamplings([]);
+    setSelectedSamplingIds([]);
     setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] });
   };
 
@@ -627,7 +723,7 @@ function InspectionsContent() {
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {accessibleClients.filter(c => !clientSearch || c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber?.includes(clientSearch)).slice(0, 6).map(c => (
-                            <div key={c.id} className={cn("p-6 rounded-[2rem] border-2 transition-all flex items-center justify-between bg-white cursor-pointer hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent shadow-sm")} onClick={() => !editingReportId && setSelectedClientId(c.id)}>
+                            <div key={c.id} className={cn("p-6 rounded-[2rem] border-2 transition-all flex items-center justify-between bg-white cursor-pointer hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent shadow-sm")} onClick={() => { if (!editingReportId) { setSelectedClientId(c.id); checkScheduledSamplings(c.id); } }}>
                               <div className="min-w-0 pr-4">
                                 <p className="font-black text-sm uppercase text-slate-800 truncate">{c.name}</p>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-1">
@@ -911,6 +1007,56 @@ function InspectionsContent() {
                 className="bg-primary text-white font-black px-14 rounded-[1.5rem] h-14 shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-all text-lg"
               >
                 {step < 5 ? "Prosegui" : (editingReportId ? "Aggiorna Verbale" : "Finalizza Verbale")} <ChevronRight className="h-6 w-6" />
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal AI Proposal Scheduled Samplings */}
+        <Dialog open={isAiProposalOpen} onOpenChange={setIsAiProposalOpen}>
+          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-primary/5">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg animate-pulse">
+                  <Sparkles className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">AI Assistant: Campionamenti Rilevati</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1 tracking-widest">Pianificazione Periodo: {format(new Date(), 'MMMM')} — {format(addMonths(new Date(), 2), 'MMMM')}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <Alert className="bg-blue-50 border-blue-100 rounded-2xl">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-xs font-medium text-blue-800">
+                  L'AI ha rilevato <strong>{proposedSamplings.length} campionamenti tecnici in attesa</strong> nello scadenzario per questo cliente. Desideri inserirli nel verbale d'ispezione corrente?
+                </AlertDescription>
+              </Alert>
+              <ScrollArea className="max-h-[40vh] pr-4">
+                <div className="grid gap-3">
+                  {proposedSamplings.map((item) => (
+                    <div key={item.uniqueId} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all cursor-pointer group", selectedSamplingIds.includes(item.uniqueId) ? "border-primary bg-primary/5" : "border-slate-100")} onClick={() => setSelectedSamplingIds(prev => prev.includes(item.uniqueId) ? prev.filter(id => id !== item.uniqueId) : [...prev, item.uniqueId])}>
+                      <Checkbox checked={selectedSamplingIds.includes(item.uniqueId)} onCheckedChange={() => {}} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="font-black text-xs uppercase text-slate-800 truncate">{item.name}</p>
+                          <Badge variant="outline" className="text-[8px] font-black uppercase border-primary/20 text-primary">{item.serviceId}</Badge>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1.5">
+                          <span className="text-[9px] font-black text-slate-400 uppercase flex items-center gap-1"><Calendar className="h-2.5 w-2.5" /> Scadenza: {format(parseISO(item.plannedDeadline), 'dd/MM/yyyy')}</span>
+                          {item.suggestedPoint && <span className="text-[9px] font-black text-blue-600 uppercase flex items-center gap-1"><MapPin className="h-2.5 w-2.5" /> Punto: {item.suggestedPoint}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsAiProposalOpen(false)} className="font-bold">Salta</Button>
+              <Button onClick={handleAddProposedSamplings} disabled={selectedSamplingIds.length === 0} className="font-black px-10 h-12 rounded-xl bg-primary text-white shadow-lg gap-2">
+                <Zap className="h-4 w-4" /> Aggiungi Selezionate ({selectedSamplingIds.length})
               </Button>
             </DialogFooter>
           </DialogContent>
