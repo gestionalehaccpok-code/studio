@@ -775,7 +775,7 @@ export default function ScadenzarioPage() {
     currentItem.suggestedPoint = editSuggestedPoint;
     currentItem.duration = parseInt(editDuration) || 12;
 
-    if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
+    if (newStatus === 'completed' && selectedManageItem.status !== 'completed' && syncFuture) {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
       const hasExistingPending = jobs
@@ -785,7 +785,17 @@ export default function ScadenzarioPage() {
           return itemsToSearch.some(it => it.status === 'pending' && it.serviceId === currentItem.serviceId && ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)));
         });
       if (!hasExistingPending) {
-        nextItems.push({ ...currentItem, status: 'pending', plannedDeadline: format(nextDate, 'yyyy-MM-dd'), completionNotes: null, completionAttachments: null, suspensionInfo: null, assignmentNotes: editNotes, suggestedPoint: editSuggestedPoint });
+        nextItems.push({ 
+          ...currentItem, 
+          status: 'pending', 
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'), 
+          completionNotes: null, 
+          completionAttachments: null, 
+          suspensionInfo: null, 
+          assignmentNotes: editNotes, 
+          suggestedPoint: editSuggestedPoint,
+          duration: duration 
+        });
       }
     }
 
@@ -1014,6 +1024,11 @@ export default function ScadenzarioPage() {
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>
+                            {item.suggestedPoint && (
+                              <span className="text-[9px] font-black text-blue-600 uppercase flex items-center gap-1 mt-0.5">
+                                <MapPin className="h-2.5 w-2.5" /> Punto: {item.suggestedPoint}
+                              </span>
+                            )}
                             {item.traineeName && (<span className="text-[10px] font-black text-primary uppercase mt-0.5 flex items-center gap-1"><Users className="h-2.5 w-2.5" /> {item.traineeName}</span>)}
                           </div>
                         </TableCell>
@@ -1121,7 +1136,7 @@ export default function ScadenzarioPage() {
                     </div>
                   )}
                   <div className="flex-1 flex overflow-hidden">
-                    <div className="w-72 border-r bg-white p-6 space-y-4">
+                    <div className="w-72 border-r bg-white p-6 space-y-4 shrink-0">
                       <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Filtra Catalogo</Label>
                       <ScrollArea className="h-full">
                         <div className="space-y-1 pr-4">
@@ -1252,9 +1267,20 @@ export default function ScadenzarioPage() {
                         <>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase text-blue-600 font-black">Punto di Prelievo</Label>
+                              <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-bold" />
+                            </div>
+                          )}
                         </>
                       ) : (
-                        <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
+                        <>
+                          <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
+                          {selectedManageItem?.suggestedPoint && (
+                             <div className="space-y-1"><Label className="text-[10px] uppercase">Punto di Prelievo</Label><p className="font-black text-blue-600 text-sm uppercase">{selectedManageItem.suggestedPoint}</p></div>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -1311,6 +1337,18 @@ export default function ScadenzarioPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
+                  <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
+                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
+                      <Select value={editDuration} onValueChange={setEditDuration}>
+                        <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                        <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>{isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}</DialogFooter>
