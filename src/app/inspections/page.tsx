@@ -1015,8 +1015,8 @@ function InspectionsContent() {
 
         {/* Modal AI Proposal Scheduled Samplings */}
         <Dialog open={isAiProposalOpen} onOpenChange={setIsAiProposalOpen}>
-          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-primary/5">
+          <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+            <DialogHeader className="p-8 border-b bg-primary/5 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg animate-pulse">
                   <Sparkles className="h-8 w-8" />
@@ -1027,15 +1027,15 @@ function InspectionsContent() {
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-6 bg-white">
-              <Alert className="bg-blue-50 border-blue-100 rounded-2xl">
+            <div className="p-8 space-y-6 bg-white flex-1 overflow-hidden flex flex-col">
+              <Alert className="bg-blue-50 border-blue-100 rounded-2xl shrink-0">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-xs font-medium text-blue-800">
                   L'AI ha rilevato <strong>{proposedSamplings.length} campionamenti tecnici in attesa</strong> nello scadenzario per questo cliente. Desideri inserirli nel verbale d'ispezione corrente?
                 </AlertDescription>
               </Alert>
-              <ScrollArea className="max-h-[40vh] pr-4">
-                <div className="grid gap-3">
+              <ScrollArea className="flex-1 pr-4">
+                <div className="grid gap-3 pb-2">
                   {proposedSamplings.map((item) => (
                     <div key={item.uniqueId} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all cursor-pointer group", selectedSamplingIds.includes(item.uniqueId) ? "border-primary bg-primary/5" : "border-slate-100")} onClick={() => setSelectedSamplingIds(prev => prev.includes(item.uniqueId) ? prev.filter(id => id !== item.uniqueId) : [...prev, item.uniqueId])}>
                       <Checkbox checked={selectedSamplingIds.includes(item.uniqueId)} onCheckedChange={() => {}} />
@@ -1054,7 +1054,7 @@ function InspectionsContent() {
                 </div>
               </ScrollArea>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => setIsAiProposalOpen(false)} className="font-bold">Salta</Button>
               <Button onClick={handleAddProposedSamplings} disabled={selectedSamplingIds.length === 0} className="font-black px-10 h-12 rounded-xl bg-primary text-white shadow-lg gap-2">
                 <Zap className="h-4 w-4" /> Aggiungi Selezionate ({selectedSamplingIds.length})
