@@ -143,16 +143,18 @@ export default function DashboardPage() {
     const adjPerc = contract.adjustmentPercentage || 0;
     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
 
+    let totalTaxableAdjusted = (contract.value || 0);
     let totalVat = 0;
+
     items.forEach(item => {
       const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees.filter(t => !t.isFree).length 
         : (item.qty || 1);
-      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
-      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+      const itemTaxableAdjusted = (item.price * billableCount) * adjFactor;
+      totalVat += itemTaxableAdjusted * ((item.taxRate ?? 22) / 100);
     });
 
-    return (contract.value || 0) + totalVat;
+    return totalTaxableAdjusted + totalVat;
   };
 
   const currentUserProfile = useMemo(() => {
@@ -330,7 +332,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -461,7 +463,7 @@ export default function DashboardPage() {
         // Calcolo residui e insoluti per il grafico mensile in modo analitico
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
         const collected = initial + extraPayments + paidInstallments;
         const residual = Math.max(0, totalLordo - collected);
 
@@ -744,7 +746,7 @@ export default function DashboardPage() {
               </Select>
             </div>
           </CardHeader>
-          <CardContent className="pt-12 p-8">
+          <CardContent className="pt-12 p-8 flex flex-col gap-12">
             <div className="h-[400px] w-full">
               <ChartContainer config={chartConfig}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -813,7 +815,7 @@ export default function DashboardPage() {
               </ChartContainer>
             </div>
             
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-12 border-t pt-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 border-t pt-8">
               {monthlyRevenueData.map((m, i) => (
                 <div key={i} className={cn(
                   "p-4 rounded-2xl border transition-all",
@@ -970,7 +972,7 @@ export default function DashboardPage() {
               </div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolveMessage(e.target.value)} /></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Allegati</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleFileChange} /></div>
                 <div className="grid grid-cols-1 gap-2">
