@@ -322,7 +322,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -371,22 +371,39 @@ export default function DashboardPage() {
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
+    
     const activeAndArchived = accessibleData.jobs.filter(job => job.status === 'active' || job.status === 'archived');
-    const serviceCount: Record<string, number> = {};
+    const categoryStats: Record<string, { count: number, revenue: number }> = {};
     let totalItemsCount = 0;
 
     activeAndArchived.forEach(job => {
+      const adjType = job.adjustmentType || 'none';
+      const adjPerc = job.adjustmentPercentage || 0;
+      const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
       job.items?.forEach(item => {
         const service = catalogServices.find(s => s.id === item.serviceId);
         const catName = service?.category || "Altro";
-        serviceCount[catName] = (serviceCount[catName] || 0) + 1;
+        
+        const billableCount = (item.trainees && item.trainees.length > 0)
+          ? item.trainees.filter(t => !t.isFree).length
+          : (item.qty || 1);
+        
+        const itemLordo = (item.price * billableCount) * adjFactor * 1.22; // Fatturato LORDO stimato per riga
+
+        if (!categoryStats[catName]) categoryStats[catName] = { count: 0, revenue: 0 };
+        categoryStats[catName].count += 1;
+        categoryStats[catName].revenue += itemLordo;
         totalItemsCount++;
       });
     });
 
-    const topServices = Object.entries(serviceCount).map(([name, count]) => ({ 
-      name, count, percentage: totalItemsCount > 0 ? ((count / totalItemsCount) * 100).toFixed(1) : "0" 
-    })).sort((a, b) => b.count - a.count).slice(0, 15).reverse();
+    const topServices = Object.entries(categoryStats).map(([name, data]) => ({ 
+      name, 
+      count: data.count,
+      revenue: data.revenue,
+      percentage: totalItemsCount > 0 ? ((data.count / totalItemsCount) * 100).toFixed(1) : "0" 
+    })).sort((a, b) => b.revenue - a.revenue);
 
     const start = startDate ? startOfDay(parseISO(startDate)) : new Date(0);
     const end = endDate ? endOfDay(parseISO(endDate)) : new Date();
@@ -547,20 +564,51 @@ export default function DashboardPage() {
             <CardHeader className="bg-slate-50/50 border-b flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tighter"><Layers className="h-6 w-6 text-primary" /> Distribuzione Portfolio Servizi</CardTitle>
-                <CardDescription className="text-[10px] uppercase font-bold">Incidenza volumetrica delle categorie di servizio nel periodo selezionato</CardDescription>
+                <CardDescription className="text-[10px] uppercase font-bold">Volume prestazioni e fatturato lordo per categoria di servizio</CardDescription>
               </div>
               <Badge variant="outline" className="bg-white text-primary border-primary/20 font-black uppercase text-[10px] h-6">Analitica Portfolio</Badge>
             </CardHeader>
-            <CardContent className="pt-10">
-              <div className="h-[450px] w-full">
+            <CardContent className="pt-10 flex justify-center items-center">
+              <div className="h-[450px] w-full max-w-5xl">
                 <ChartContainer config={chartConfig}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 60, right: 80, top: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                      <XAxis type="number" hide />
-                      <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={150} style={{ fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' }} />
-                      <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 8, 8, 0]} barSize={24}>
-                        <LabelList dataKey="percentage" position="right" formatter={(val: any) => `${val}%`} style={{ fontSize: '11px', fontWeight: '900', fill: '#456BB8' }} />
+                    <BarChart 
+                      data={analyticalData.topServices} 
+                      margin={{ left: 20, right: 20, top: 40, bottom: 40 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis 
+                        dataKey="name" 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' }} 
+                        height={60}
+                        interval={0}
+                      />
+                      <YAxis hide />
+                      <Tooltip 
+                        cursor={{ fill: 'rgba(0,0,0,0.02)' }}
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            const data = payload[0].payload;
+                            return (
+                              <div className="bg-white p-4 border rounded-2xl shadow-xl space-y-1">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest">{data.name}</p>
+                                <p className="text-sm font-black text-slate-800">Fatturato: €{data.revenue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                                <p className="text-xs font-bold text-slate-500 uppercase">N. Servizi: {data.count}</p>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                      <Bar dataKey="count" radius={[8, 8, 0, 0]} barSize={50}>
+                        <LabelList 
+                          dataKey="count" 
+                          position="top" 
+                          style={{ fontSize: '11px', fontWeight: '900', fill: '#456BB8' }} 
+                          offset={10}
+                        />
                         {analyticalData.topServices.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={index % 2 === 0 ? '#456BB8' : '#61B9ED'} />
                         ))}
@@ -729,7 +777,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* MODALE SOSPESE */}
-        <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
+        <Dialog open={isSuspendedModalOpen} onOpenChange={isSuspendedModalOpen}>
           <DialogContent className="sm:max-w-[850px] h-[75vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
               <div className="flex items-center gap-4">
