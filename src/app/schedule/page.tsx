@@ -64,7 +64,8 @@ import {
   Sparkles,
   Zap,
   BellRing,
-  Link2
+  Link2,
+  Import
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -217,6 +218,11 @@ export default function ScadenzarioPage() {
 
   // Plan Selection State
   const [itemToPlan, setItemToPlan] = useState<any>(null);
+
+  // Trainee Selection State (Copy)
+  const [isTraineeSelectionModalOpen, setIsTraineeSelectionModalOpen] = useState(false);
+  const [targetSelectionItemId, setTargetSelectionItemId] = useState<string | null>(null);
+  const [selectedTraineesForImport, setSelectedTraineesForImport] = useState<Array<{ source: string, trainee: TraineeInfo }>>([]);
 
   // Trainee Forms State (Wizard)
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
@@ -660,6 +666,43 @@ export default function ScadenzarioPage() {
     if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
   };
 
+  const availableSelectionTrainees = useMemo(() => {
+    const list: Array<{ id: string, source: string, trainee: TraineeInfo }> = [];
+    const client = clients.find(c => c.id === selectedClientId);
+    if (client?.orgChart) {
+      client.orgChart.forEach((m, idx) => {
+        list.push({ id: `ORG-${idx}-${m.name}`, source: 'Organigramma Cliente', trainee: { name: m.name, jobRole: m.role, email: m.email || "", phone: m.phone || "", birthPlace: "", birthDate: "", isFree: false, trainingType: 'nuova' } });
+      });
+    }
+    plannedItems.forEach((item) => {
+      if (item.id === targetSelectionItemId) return;
+      item.trainees?.forEach((t, tIdx) => {
+        list.push({ id: `PLANNED-${item.id}-${tIdx}-${t.name}`, source: `Voce: ${item.name}`, trainee: { ...t, id: undefined } });
+      });
+    });
+    return list;
+  }, [selectedClientId, plannedItems, targetSelectionItemId, clients]);
+
+  const handleConfirmTraineeSelection = () => {
+    if (targetSelectionItemId === null || selectedTraineesForImport.length === 0) return;
+    
+    setPlannedItems(prev => prev.map(it => {
+      if (it.id !== targetSelectionItemId) return it;
+      const currentTrainees = [...(it.trainees || [])];
+      const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
+      const traineesToAdd = selectedTraineesForImport
+        .filter(entry => !currentNames.has(entry.trainee.name.toLowerCase().trim()))
+        .map(entry => ({ ...entry.trainee, id: `T-IMPORT-${Date.now()}-${Math.random()}` }));
+      
+      return { ...it, trainees: [...currentTrainees, ...traineesToAdd] };
+    }));
+
+    toast({ title: "Corsisti Importati" });
+    setIsTraineeSelectionModalOpen(false); 
+    setTargetSelectionItemId(null); 
+    setSelectedTraineesForImport([]);
+  };
+
   const handleAddOrUpdateTrainee = (itemId: string) => {
     if (!traineeForm.name) return;
     setPlannedItems(prev => prev.map(it => {
@@ -880,8 +923,6 @@ export default function ScadenzarioPage() {
     setEditingTraineeId(null); setAiRecommendations(null);
   };
 
-  const activePlans = useMemo(() => workPlans.filter(p => p.status !== 'completed' && (isAdminOrOffice || p.createdBy === currentUserProfile?.id)), [workPlans, isAdminOrOffice, currentUserProfile]);
-
   if (!isMounted) return null;
 
   return (
@@ -891,7 +932,7 @@ export default function ScadenzarioPage() {
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Pianificazione ciclica delle prestazioni.</p></div>
           <div className="flex gap-2">
             <Button variant="outline" className="rounded-xl h-11 px-6 gap-2" onClick={handleExportExcel}><FileDown className="h-5 w-5" /> Esporta Excel</Button>
-            {isAdminOrOffice && (<Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}><PlusCircle className="h-4 w-4" /> Nuova Pianificazione</Button>)}
+            {isAdminOrOffice && (<Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => { resetWizard(); setIsNewDeadlineOpen(true); }}><PlusCircle className="h-4 w-4" /> Nuova Pianificazione</Button>)}
           </div>
         </div>
 
@@ -929,7 +970,7 @@ export default function ScadenzarioPage() {
                       <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti i gruppi" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i gruppi</SelectItem>
-                        {availableGroups.map(g => (<SelectItem key={g} value={g}>{g}</SelectItem>))}
+                        {Array.from(new Set(clients.map(c=>c.groupName?.trim()).filter(Boolean))).sort().map(g => (<SelectItem key={g} value={g!}>{g}</SelectItem>))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1191,7 +1232,7 @@ export default function ScadenzarioPage() {
                 <div className="flex-1 overflow-y-auto p-10 space-y-6">
                   {plannedItems.map(item => {
                     const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
-                    const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
+                    const isFormazione = serviceInfo?.type === 'formazione';
                     return (
                       <Card key={item.id} className="p-8 rounded-[2rem] bg-white space-y-6 relative overflow-hidden shadow-sm group">
                         <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
@@ -1212,7 +1253,7 @@ export default function ScadenzarioPage() {
                         </div>
                         {isFormazione && (
                           <div className="pt-6 border-t border-dashed space-y-6">
-                            <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemId(item.id); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Importa Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemId(item.id); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI</Button></div></div>
+                            <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5><div className="flex gap-2"><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemId(item.id); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Importa Excel</Button><Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemId(item.id); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI</Button><Button variant="outline" size="sm" className="h-8 rounded-bold text-[10px] uppercase gap-2 border-blue-600 text-blue-600" onClick={() => { setTargetSelectionItemId(item.id); setIsTraineeSelectionModalOpen(true); }}><Import className="h-3 w-3" /> Copia</Button></div></div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {item.trainees?.map((t, tIdx) => (
                                 <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-2 border group/t transition-all hover:ring-2 ring-primary/10">
@@ -1248,6 +1289,20 @@ export default function ScadenzarioPage() {
               )}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Copia Partecipanti</DialogTitle></div></div></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8"><div className="space-y-4">
+              {availableSelectionTrainees.map((entry) => (
+                <div key={entry.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border cursor-pointer", selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name) ? "border-blue-600 bg-blue-50" : "bg-white")} onClick={() => { const isSelected = selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name); if (isSelected) setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name !== entry.trainee.name)); else setSelectedTraineesForImport(prev => [...prev, entry]); }}>
+                  <Checkbox checked={selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name)} /><div className="flex flex-col"><span className="text-xs font-black uppercase">{entry.trainee.name}</span><span className="text-[9px] font-bold text-muted-foreground uppercase">{entry.source}</span></div>
+                </div>
+              ))}
+            </div></div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" onClick={() => setIsTraineeSelectionModalOpen(false)} className="rounded-xl font-bold">Annulla</Button><Button onClick={handleConfirmTraineeSelection} className="bg-blue-600 text-white font-black px-10 h-12 rounded-xl">Conferma Selezione</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
