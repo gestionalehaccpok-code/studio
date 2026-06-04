@@ -394,6 +394,10 @@ export default function ScadenzarioPage() {
     return Array.from(groups).sort();
   }, [clients]);
 
+  const activePlans = useMemo(() => {
+    return workPlans.filter(p => p.status !== 'completed' && p.createdBy === currentUserProfile?.id);
+  }, [workPlans, currentUserProfile]);
+
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
