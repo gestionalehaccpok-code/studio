@@ -1438,7 +1438,8 @@ export default function OfficeTasksPage() {
                       <div className="space-y-6">
                         <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
                         {selectedViewContract.items?.map((item: ContractLineItem, idx: number) => {
-                          const isFormazione = item.name.toLowerCase().includes('corso');
+                          const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                          const isFormazione = serviceInfo?.type === 'formazione';
                           return (
                             <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                               <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
@@ -1861,6 +1862,9 @@ export default function OfficeTasksPage() {
                   </div>
                 </Card>
               ))}
+              {checklistTemplates.length === 0 && (
+                <div className="text-center py-10 opacity-30 italic">Nessun template checklist configurato.</div>
+              )}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
               <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
@@ -1875,7 +1879,7 @@ export default function OfficeTasksPage() {
               <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Commento / Integrazione *</Label><Textarea placeholder="Scrivi qui le informazioni aggiuntive..." className="min-h-[120px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={newIntegrationMessage || ""} onChange={e => setNewIntegrationMessage(e.target.value)} /></div>
               <div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase text-slate-400">Allegati Integrativi</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2 border-primary text-primary" onClick={() => integrationFileInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Aggiungi File</Button><input type="file" multiple className="hidden" ref={integrationFileInputRef} onChange={handleIntegrationFileChange} /></div><div className="grid grid-cols-1 gap-2">{newIntegrationFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setNewIntegrationFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}</div></div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsIntegrationModalOpen(false)}>Annulla</Button><Button onClick={handleSaveIntegration} disabled={!newIntegrationMessage.trim() || isUploadingIntegration} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">{isUploadingIntegration ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Integrazione</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-blue-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsIntegrationModalOpen(false)}>Annulla</Button><Button onClick={handleSaveIntegration} disabled={!newIntegrationMessage.trim() || isUploadingIntegration} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">{isUploadingIntegration ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Integrazione</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
