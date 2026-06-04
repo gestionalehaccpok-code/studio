@@ -913,7 +913,21 @@ export default function ScadenzarioPage() {
 
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return;
-    const dataToExport = filteredItems.map(item => ({ 'Data Scadenza': safeFormatDate(item.deadline), 'Stato': item.status.replace('_', ' ').toUpperCase(), 'Cliente': item.clientName, 'Città': item.clientCity, 'Indirizzo': item.clientAddress, 'Gruppo': item.clientGroupName, 'Categoria': item.category, 'Servizio': item.serviceName, 'Consulente': item.consultantName, 'Importo (€)': item.price }));
+    const dataToExport = filteredItems.map(item => ({ 
+      'Data Scadenza': safeFormatDate(item.deadline), 
+      'Stato': item.status.replace('_', ' ').toUpperCase(), 
+      'Cliente': item.clientName, 
+      'Città': item.clientCity, 
+      'Indirizzo': item.clientAddress, 
+      'Gruppo': item.clientGroupName, 
+      'Categoria': item.category, 
+      'Servizio': item.serviceName, 
+      'Consulente': item.consultantName, 
+      'Nominativo Corsista': item.traineeName || "",
+      'Luogo Nascita': item.traineeDetails?.birthPlace || "",
+      'Data Nascita': item.traineeDetails?.birthDate ? safeFormatDate(item.traineeDetails.birthDate) : "",
+      'Importo (€)': item.price 
+    }));
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Scadenze");
