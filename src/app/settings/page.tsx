@@ -9,6 +9,17 @@ import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRi
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, DocumentCategory, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle, 
+  AlertDialogTrigger 
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -859,7 +870,7 @@ export default function SettingsPage() {
                           ) : (
                             <div className="flex items-center gap-2 flex-1">
                               <span className="font-black text-sm uppercase text-slate-800">{cat.name}</span>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDocRename(cat)}>
+                              <Button variant="ghost" size="icon" className="h-4 w-4 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDocRename(cat)}>
                                 <Edit2 className="h-4 w-4" />
                               </Button>
                             </div>
@@ -1315,7 +1326,7 @@ export default function SettingsPage() {
                     <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input id="userPass" type={showPassword ? "text" : "password"} className="pl-10 pr-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.password || ""} onChange={e => setUserForm({...userForm, password: e.target.value})} />
                     <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-slate-400" onClick={() => setShowPassword(!showPassword)}>
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                     </Button>
                   </div>
                 </div>
@@ -1551,9 +1562,32 @@ export default function SettingsPage() {
                       <TableCell><span className="text-[10px] font-black text-primary uppercase opacity-60 tracking-wider">{s.type}</span></TableCell>
                       <TableCell><span className="font-black text-sm">€{s.price.toLocaleString('it-IT')}</span></TableCell>
                       <TableCell className="text-right pr-10">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => { setViewingCategory(null); openEditService(s); }}>
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => { setViewingCategory(null); openEditService(s); }}>
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="text-2xl font-black uppercase">Elimina Servizio</AlertDialogTitle>
+                                <AlertDialogDescription className="font-medium text-slate-600">
+                                  Sei sicuro di voler eliminare <strong>{s.name}</strong> dal catalogo? Questa azione è irreversibile.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => { deleteService(s.id); toast({ title: "Servizio eliminato" }); }} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">
+                                  Elimina
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
