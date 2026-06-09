@@ -861,32 +861,6 @@ function ContrattiContent() {
     if(traineeExcelInputRef.current) traineeExcelInputRef.current.value="";
   };
 
-  const handleDuplicateItem = (idx: number) => {
-    const next = [...(newContractData.items || [])];
-    const itemToDuplicate = JSON.parse(JSON.stringify(next[idx]));
-    next.splice(idx + 1, 0, itemToDuplicate);
-    setNewContractData({ ...newContractData, items: next });
-    toast({ title: "Servizio Duplicato" });
-  };
-
-  const handleConfirmTraineeSelection = () => {
-    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
-    const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = nextItems[targetTraineeSelectionItemIdx].trainees || [];
-    const nextTrainees = [...currentTrainees];
-    selectedTraineesToImport.forEach(st => {
-      if (!nextTrainees.some(existing => existing.name.toLowerCase().trim() === st.name.toLowerCase().trim())) {
-        nextTrainees.push({ ...st, id: `T-COPY-${Date.now()}-${Math.random()}` });
-      }
-    });
-    nextItems[targetTraineeSelectionItemIdx].trainees = nextTrainees;
-    nextItems[targetTraineeSelectionItemIdx].qty = nextTrainees.length;
-    setNewContractData({...newContractData, items: nextItems});
-    setIsTraineeSelectionModalOpen(false);
-    setSelectedTraineesToImport([]);
-    toast({ title: "Corsisti Importati" });
-  };
-
   function startDrawing(e: any) { 
     setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
     const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
@@ -1020,7 +994,7 @@ function ContrattiContent() {
           </Card>
         </Tabs>
 
-        {/* Modal Wizard Nuovo/Modifica Contratto */}
+        {/* Modal Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1078,7 +1052,7 @@ function ContrattiContent() {
                         <div className="flex items-center gap-8 shrink-0">
                           <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setNewContractData({...newContractData, items:next});}} /></div>
                           <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setNewContractData({...newContractData, items:next});}} /></div>
-                          <div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>handleDuplicateItem(idx)}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div>
+                          <div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>{const n=[...(newContractData.items||[])]; const dupe=JSON.parse(JSON.stringify(n[idx])); n.splice(idx+1,0,dupe); setNewContractData({...newContractData, items:n});}}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div>
                         </div>
                       </div>
                       {isFormazione && (
