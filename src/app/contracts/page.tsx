@@ -68,7 +68,10 @@ import {
   CornerDownRight,
   FileEdit,
   Settings2,
-  Sparkles
+  Sparkles,
+  PauseCircle,
+  PlayCircle,
+  AlertCircle
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -195,6 +198,15 @@ function ContrattiContent() {
   const [suspensionData, setSuspensionReason] = useState("");
   const [targetContractId, setTargetContractId] = useState<string | null>(null);
   const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
+
+  // Sospensioni Resolution States
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
+  const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
+  const [resolutionMessage, setResolutionMessage] = useState("");
+  const [resolutionFiles, setResolutionFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isResolving, setIsResolving] = useState(false);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
+  const [isSuspensionListModalOpen, setIsSuspensionListModalOpen] = useState(false);
 
   const [wizardStep, setStep] = useState(1);
   const [clientType, setClientCreationMode] = useState<"existing" | "manual" | "quote">("existing");
@@ -382,6 +394,42 @@ function ContrattiContent() {
     }).sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
 
+  const suspendedContractsList = useMemo(() => {
+    if (!isMounted) return [];
+    const list: any[] = [];
+    allJobs.forEach(j => {
+      if (j.status !== 'active' && j.status !== 'scheduled') return;
+      const isSuspended = j.items?.some(it => it.status === 'suspended');
+      if (!isSuspended) return;
+
+      const client = allClients.find(c => c.id === j.clientId);
+      if (!client || client.isArchived) return;
+
+      if (!isAdminOrOffice) {
+        const fullTeamIds = Array.from(new Set([...myIdentityAliases, ...(currentUserProfile?.managedConsultantIds || [])]));
+        const isCreator = fullTeamIds.includes(j.createdBy || "");
+        const isClientOwner = (client?.assignedUserIds || []).some(uid => fullTeamIds.includes(uid));
+        if (!isCreator && !isClientOwner) return;
+      }
+
+      j.items?.forEach((item, index) => {
+        if (item.status === 'suspended') {
+          list.push({
+            id: j.id,
+            jobId: j.id,
+            clientId: j.clientId,
+            clientName: client?.name || "N/D",
+            serviceName: item.name,
+            reason: item.suspensionInfo?.reason || "Nessuna motivazione inserita",
+            date: item.suspensionInfo?.date || "Data N/D",
+            itemIndex: index
+          });
+        }
+      });
+    });
+    return list;
+  }, [allJobs, allClients, isAdminOrOffice, myIdentityAliases, currentUserProfile, isMounted]);
+
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredJobs.slice(startIndex, startIndex + pageSize);
@@ -515,6 +563,68 @@ function ContrattiContent() {
       }
     }
     setIsNewJobOpen(false); resetWizard(); toast({ title: status === 'active' ? "Contratto Salvato" : "Bozza Salvata" });
+  };
+
+  const handleResolveSuspension = async () => {
+    if (!resolutionContractId || !resolutionMessage.trim() || !currentUserProfile) return;
+    setIsResolving(true);
+    try {
+      const job = allJobs.find(j => j.id === resolutionContractId);
+      if (!job) throw new Error("Contratto non trovato");
+
+      const uploadedFiles = [];
+      for (const item of resolutionFiles) {
+        const path = `resolutions/${resolutionContractId}/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedFiles.push({ name: item.name, size: item.size, url });
+      }
+
+      const resolution: ResolutionEntry = {
+        id: `RES-${Date.now()}`,
+        message: resolutionMessage.trim(),
+        files: uploadedFiles,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
+      };
+
+      const nextItems = (job.items || []).map(it => {
+        if (it.status === 'suspended') return { ...it, status: 'in_progress' as const };
+        return it;
+      });
+
+      const nextResolutions = [...(job.resolutions || []), resolution];
+
+      updateJob(resolutionContractId, { 
+        items: nextItems, 
+        resolutions: nextResolutions,
+        globalStatus: job.globalStatus === 'pending' ? 'in_progress' : job.globalStatus
+      });
+
+      toast({ title: "Sospensione Risolta", description: "La pratica è stata riportata in lavorazione." });
+      setIsResolveModalOpen(false);
+      setResolutionMessage("");
+      setResolutionFiles([]);
+      setResolutionContractId(null);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile caricare i file.", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const handleResolutionFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolutionFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setResolutionFiles(newList);
   };
 
   const handleAddPaymentEntry = () => {
@@ -759,6 +869,24 @@ function ContrattiContent() {
     toast({ title: "Servizio Duplicato" });
   };
 
+  const handleConfirmTraineeSelection = () => {
+    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
+    const nextItems = [...(newContractData.items || [])];
+    const currentTrainees = nextItems[targetTraineeSelectionItemIdx].trainees || [];
+    const nextTrainees = [...currentTrainees];
+    selectedTraineesToImport.forEach(st => {
+      if (!nextTrainees.some(existing => existing.name.toLowerCase().trim() === st.name.toLowerCase().trim())) {
+        nextTrainees.push({ ...st, id: `T-COPY-${Date.now()}-${Math.random()}` });
+      }
+    });
+    nextItems[targetTraineeSelectionItemIdx].trainees = nextTrainees;
+    nextItems[targetTraineeSelectionItemIdx].qty = nextTrainees.length;
+    setNewContractData({...newContractData, items: nextItems});
+    setIsTraineeSelectionModalOpen(false);
+    setSelectedTraineesToImport([]);
+    toast({ title: "Corsisti Importati" });
+  };
+
   function startDrawing(e: any) { 
     setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
     const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
@@ -781,24 +909,6 @@ function ContrattiContent() {
     printWindow.document.close();
   }
 
-  const handleConfirmTraineeSelection = () => {
-    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
-    const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = nextItems[targetTraineeSelectionItemIdx].trainees || [];
-    const nextTrainees = [...currentTrainees];
-    selectedTraineesToImport.forEach(st => {
-      if (!nextTrainees.some(existing => existing.name.toLowerCase().trim() === st.name.toLowerCase().trim())) {
-        nextTrainees.push({ ...st, id: `T-COPY-${Date.now()}-${Math.random()}` });
-      }
-    });
-    nextItems[targetTraineeSelectionItemIdx].trainees = nextTrainees;
-    nextItems[targetTraineeSelectionItemIdx].qty = nextTrainees.length;
-    setNewContractData({...newContractData, items: nextItems});
-    setIsTraineeSelectionModalOpen(false);
-    setSelectedTraineesToImport([]);
-    toast({ title: "Corsisti Importati" });
-  };
-
   if (!isMounted) return null;
 
   return (
@@ -808,6 +918,33 @@ function ContrattiContent() {
           <div><h1 className="text-3xl font-black tracking-tighter">Gestione Contratti</h1><p className="text-muted-foreground font-medium text-sm">Archiviazione e monitoraggio delle commesse contrattuali.</p></div>
           <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
         </div>
+
+        {suspendedContractsList.length > 0 && (
+          <Card 
+            className="border-none shadow-2xl bg-gradient-to-br from-orange-500 to-orange-400 text-white rounded-[2.5rem] p-8 mb-8 cursor-pointer active:scale-[0.98] transition-all group relative overflow-hidden"
+            onClick={() => setIsSuspensionListModalOpen(true)}
+          >
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:rotate-12 transition-transform">
+              <AlertTriangle className="h-32 w-32" />
+            </div>
+            <div className="flex items-center justify-between relative z-10">
+              <div className="flex items-center gap-6">
+                <div className="p-4 bg-white/20 rounded-3xl shadow-inner backdrop-blur-md">
+                  <PauseCircle className="h-12 w-12 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-3xl font-black uppercase tracking-tight">Lavorazioni Sospese</h2>
+                  <p className="text-xs font-bold uppercase opacity-80 tracking-widest mt-1">
+                    Ci sono {suspendedContractsList.length} servizi che richiedono attenzione immediata
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 bg-white/20 px-8 py-4 rounded-2xl font-black text-sm uppercase backdrop-blur-md group-hover:bg-white/30 transition-colors shadow-lg">
+                Visualizza Blocchi <ChevronRight className="h-5 w-5" />
+              </div>
+            </div>
+          </Card>
+        )}
 
         <Card className="p-6 shadow-sm border-none bg-white">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
@@ -851,7 +988,12 @@ function ContrattiContent() {
                     return (
                       <TableRow key={job.id} className={cn("hover:bg-slate-50/50 h-16 group", isSuspended && "bg-orange-50/80")}>
                         <TableCell className="pl-6 text-xs font-bold text-slate-500">{job.startDate ? format(parseISO(job.startDate), 'dd-MM-yyyy') : '—'}</TableCell>
-                        <TableCell><span className="font-black text-primary uppercase text-sm">{job.id}</span></TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className={cn("font-black text-sm uppercase", isSuspended ? "text-orange-600" : "text-primary")}>{job.id}</span>
+                            {isSuspended && <Badge className="w-fit text-[7px] h-3.5 px-1 uppercase bg-orange-500 border-none mt-0.5 shadow-sm">SOSPESO</Badge>}
+                          </div>
+                        </TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         <TableCell><span className="text-[10px] font-black uppercase text-slate-600">{consultant?.name || 'N/D'}</span></TableCell>
                         <TableCell>
@@ -878,6 +1020,7 @@ function ContrattiContent() {
           </Card>
         </Tabs>
 
+        {/* Modal Wizard Nuovo/Modifica Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -962,114 +1105,26 @@ function ContrattiContent() {
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati</h3><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6"><div className="space-y-3"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label><Textarea placeholder="Istruzioni operative..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium" value={newContractData.officeNotes || ""} onChange={e=>setNewContractData({...newContractData, officeNotes:e.target.value})} /></div><Separator /><div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label><Button variant="outline" size="sm" className="rounded-xl font-bold gap-2 border-primary text-primary" onClick={() => wizardAttachmentInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Carica File</Button><input type="file" className="hidden" ref={wizardAttachmentInputRef} onChange={async (e) => { const file = e.target.files?.[0]; if(!file) return; setIsUploadingIntegration(true); try { const path = `attachments/wizard/${Date.now()}_${file.name}`; const url = await uploadFileToStorage(storage, file, path); setNewContractData(prev => ({ ...prev, attachments: [...(prev.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }] })); toast({ title: "Allegato caricato" }); } catch(err){toast({title:"Errore caricamento", variant:"destructive"});} finally {setIsUploadingIntegration(false);}}} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{newContractData.attachments?.map((file, i) => (<div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group"><div className="flex items-center gap-3"><div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setNewContractData({...newContractData, attachments:newContractData.attachments?.filter((_,idx)=>idx!==i)})}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div></Card></div></ScrollArea>
               )}
               {wizardStep === 5 && (
-                <ScrollArea className="h-full p-10">
-                  <div className="max-w-4xl mx-auto space-y-10 pb-20">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
-                        <div className="space-y-6">
-                          <RadioGroup value={newContractData.adjustmentType || 'none'} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType:v})} className="grid grid-cols-3 gap-4">
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
-                          </RadioGroup>
-                          {newContractData.adjustmentType!=='none' && (
-                            <div className="space-y-3">
-                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
-                              <Input type="number" value={newContractData.adjustmentPercentage||0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
-                            </div>
-                          )}
-                          <Separator />
-                          <div className="space-y-4">
-                            <div className="space-y-2">
-                              <Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label>
-                              <Input type="number" step="0.01" value={newContractData.initialPayment||0} onChange={e=>setNewContractData({...newContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" />
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label>
-                              <Select value={newContractData.paymentMethod||"bonifico"} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}>
-                                <SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner">
-                                  <SelectValue placeholder="Scegli..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="bonifico">Bonifico</SelectItem>
-                                  <SelectItem value="contanti">Contanti</SelectItem>
-                                  <SelectItem value="assegno">Assegno</SelectItem>
-                                  <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                        </div>
-                      </Card>
-                      <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center">
-                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p>
-                        <div className="space-y-8">
-                          <div className="flex justify-between items-end border-b border-white/20 pb-4">
-                            <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
-                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
-                          </div>
-                          <div className="flex justify-between items-center py-4 border-b border-white/20">
-                            <p className="text-xs font-black uppercase">Totale Lordo</p>
-                            <p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </ScrollArea>
+                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-10"><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8"><div className="space-y-6"><RadioGroup value={newContractData.adjustmentType || 'none'} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType:v})} className="grid grid-cols-3 gap-4"><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType==='surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div></RadioGroup>{newContractData.adjustmentType!=='none' && (<div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label><Input type="number" value={newContractData.adjustmentPercentage||0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}<Separator /><div className="space-y-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment||0} onChange={e=>setNewContractData({...newContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={newContractData.paymentMethod||"bonifico"} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem></SelectContent></Select></div></div></div></Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p><div className="space-y-8"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center py-4 border-b border-white/20"><p className="text-xs font-black uppercase">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p></div></div></div></div></ScrollArea>
               )}
               {wizardStep === 6 && (
-                <ScrollArea className="h-full p-10 animate-in fade-in">
-                  <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
-                    <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
-                    <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
-                    <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none">
-                      <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}>
-                        <TabsList className="bg-slate-100 p-1 rounded-xl w-full">
-                          <TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger>
-                          <TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger>
-                          <TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger>
-                        </TabsList>
-                      </Tabs>
-                      {signatureMethod === 'grafica' ? (
-                        <div className="space-y-4 flex flex-col items-center">
-                          <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative">
-                            <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" />
-                            {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}
-                          </div>
-                          <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button>
-                        </div>
-                      ) : (
-                        <div className="space-y-6">
-                          {!otpSent ? (
-                            <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
-                              const client = allClients.find(c => c.id === newContractData.clientId);
-                              const targetEmail = clientType === 'existing' ? client?.email : newClientData.email;
-                              const targetPhone = clientType === 'existing' ? client?.phone : newClientData.phone;
-                              const code = Math.floor(100000 + Math.random() * 900000).toString();
-                              setRandomOtp(code); setOtpSent(true);
-                              const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
-                              if (signatureMethod === 'otp') window.open(`https://wa.me/${targetPhone?.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
-                              else { if (mailSettings?.enabled && targetEmail) { setIsSendingMail(true); try { await sendOtpEmail(mailSettings, targetEmail!, code, 'contratto'); toast({ title: "Email Inviata" }); } catch (error) { window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; } finally { setIsSendingMail(false); } } else if (targetEmail) window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
-                            }} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>
-                          ) : (
-                            <div className="space-y-4">
-                              <Label className="text-[10px] font-black uppercase">Inserisci Codice</Label>
-                              <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
-                              <Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </Card>
-                  </div>
-                </ScrollArea>
+                <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" />{!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}</div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
+                        const client = allClients.find(c => c.id === newContractData.clientId);
+                        const targetEmail = clientType === 'existing' ? client?.email : newClientData.email;
+                        const targetPhone = clientType === 'existing' ? client?.phone : newClientData.phone;
+                        const code = Math.floor(100000 + Math.random() * 900000).toString();
+                        setRandomOtp(code); setOtpSent(true);
+                        const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
+                        if (signatureMethod === 'otp') window.open(`https://wa.me/${targetPhone?.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
+                        else { if (mailSettings?.enabled && targetEmail) { setIsSendingMail(true); try { await sendOtpEmail(mailSettings, targetEmail!, code, 'contratto'); toast({ title: "Email Inviata" }); } catch (error) { window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; } finally { setIsSendingMail(false); } } else if (targetEmail) window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
+                      }} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] font-black uppercase">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /><Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button></div>)}</div>)}</Card></div></ScrollArea>
               )}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewJobOpen(false)} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 6 ? handleNextStep() : handleSaveContract('active')} disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (wizardStep === 1 && (clientType === 'existing' ? !newContractData.clientId : (clientType === 'quote' ? !newContractData.groupId : (!newClientData.name || !newClientData.email || !newClientData.vatNumber))))} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg gap-2">{wizardStep === 6 ? (editingJobId ? "Aggiorna" : "Acquisisci") : "Avanti"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
+        {/* Modal Visualizzazione Pratica */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1090,7 +1145,33 @@ function ContrattiContent() {
                 <Tabs defaultValue="management" className="flex-1 flex flex-col min-h-0">
                   <div className="px-8 border-b bg-white shrink-0"><TabsList className="bg-transparent border-none p-0 h-14"><TabsTrigger value="management" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Lavorazione Ufficio</TabsTrigger><TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Dettagli Tecnici</TabsTrigger><TabsTrigger value="finance" className="data-[state=active]:border-b-2 border-green-600 rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest text-green-700">Gestione Finanziaria</TabsTrigger><TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Anteprima Documento</TabsTrigger></TabsList></div>
                   
-                  <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div className="grid grid-cols-2 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Stipula</p><p className="font-bold text-xs">{selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div><div className="space-y-1"><p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p><p className="font-black text-xs text-primary">{selectedViewContract.technicalDeadline || 'N/D'}</p></div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4><Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button></div><div className="space-y-4"><div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
+                  <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                    <ScrollArea className="flex-1 p-10">
+                      <div className="max-w-5xl mx-auto space-y-10 pb-20">
+                        {selectedViewContract.items?.some(it => it.status === 'suspended') && (
+                          <Alert className="bg-orange-50 border-orange-200 rounded-[2.5rem] p-8 mb-8 animate-in fade-in zoom-in-95 shadow-lg border-2">
+                            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+                              <div className="flex items-start gap-6">
+                                <div className="p-4 bg-orange-600 text-white rounded-3xl shadow-xl shadow-orange-200 shrink-0">
+                                  <PauseCircle className="h-10 w-10" />
+                                </div>
+                                <div className="space-y-2">
+                                  <h4 className="text-2xl font-black uppercase text-orange-900 leading-tight">Lavorazione Sospesa</h4>
+                                  <p className="text-sm font-medium text-orange-700 leading-relaxed max-w-xl italic">
+                                    "{(selectedViewContract.items?.find(it => it.status === 'suspended')?.suspensionInfo?.reason) || "Nessuna motivazione tecnica fornita."}"
+                                  </p>
+                                </div>
+                              </div>
+                              <Button 
+                                onClick={() => { setResolutionContractId(selectedViewContract.id); setIsResolveModalOpen(true); }}
+                                className="bg-orange-600 hover:bg-orange-700 text-white font-black px-10 h-14 rounded-2xl shadow-xl gap-3 shrink-0 text-lg hover:scale-105 transition-transform"
+                              >
+                                <PlayCircle className="h-6 w-6" /> Risolvi Blocco
+                              </Button>
+                            </div>
+                          </Alert>
+                        )}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div className="grid grid-cols-2 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Stipula</p><p className="font-bold text-xs">{selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div><div className="space-y-1"><p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p><p className="font-black text-xs text-primary">{selectedViewContract.technicalDeadline || 'N/D'}</p></div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4><Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button></div><div className="space-y-4"><div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
                         <div className="space-y-3 pt-2">
                           <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Storico Integrazioni</p>
                           {selectedViewContract.integrations.map((int: IntegrationEntry) => (
@@ -1170,6 +1251,82 @@ function ContrattiContent() {
               ) : (<div className="flex-1 flex items-center justify-center bg-white"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>)}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end shrink-0"><Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Sospensioni List (Dalla Card Arancione) */}
+        <Dialog open={isSuspensionListModalOpen} onOpenChange={setIsSuspensionListModalOpen}>
+          <DialogContent className="sm:max-w-[850px] h-[80vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-orange-600 text-white rounded-2xl shadow-lg">
+                  <AlertTriangle className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Servizi in Sospensione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-orange-600 mt-1 tracking-widest">Dettaglio blocchi operativi e motivazioni tecniche</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <div className="p-8 space-y-6">
+                {suspendedContractsList.map((s, idx) => (
+                  <Card key={idx} className="p-6 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex flex-col gap-5 rounded-[2rem] group relative">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-black text-orange-600 uppercase text-[10px] tracking-widest">{s.jobId}</span>
+                          <Badge className="bg-orange-500 text-white text-[8px] h-4 border-none font-black uppercase px-2">Sospeso</Badge>
+                        </div>
+                        <p className="font-black text-lg uppercase text-slate-800 truncate leading-tight">{s.clientName}</p>
+                        <p className="text-[11px] font-black text-primary uppercase tracking-tight flex items-center gap-1.5">
+                          <Briefcase className="h-3 w-3" /> {s.serviceName}
+                        </p>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-lg active:scale-95 transition-all" 
+                        onClick={() => { setResolutionContractId(s.jobId); setIsResolveModalOpen(true); }}
+                      >
+                        <PlayCircle className="h-4 w-4" /> Risolvi Blocco
+                      </Button>
+                    </div>
+                    <div className="bg-white p-5 rounded-[1.5rem] border border-orange-100 shadow-inner">
+                      <p className="text-[9px] font-black uppercase text-orange-600 mb-2 flex items-center gap-1.5 tracking-widest">
+                        <AlertCircle className="h-3 w-3" /> Motivazione Segnalata
+                      </p>
+                      <p className="text-sm font-medium text-slate-600 italic leading-relaxed">"{s.reason}"</p>
+                      <p className="text-[9px] font-bold text-slate-400 mt-4 uppercase">Data Blocco: {s.date}</p>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" onClick={() => setIsSuspensionListModalOpen(false)} className="rounded-xl font-black uppercase text-[10px] h-10 px-8">Chiudi Elenco</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Risoluzione Sospensione */}
+        <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><PlayCircle className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black">Risoluzione Sospensione</DialogTitle><p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {resolutionContractId}</p></div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi come è stata risolta la sospensione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleResolutionFileChange} /></div>
+                <div className="grid grid-cols-1 gap-2">
+                  {resolutionFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1288,12 +1445,26 @@ function ContrattiContent() {
     </DashboardLayout>
   );
 
-  function handleAiPopulate(notes: string) {
-    setIsSuggesting(true);
-    populateInspectionReport({ reportDetails: notes })
-      .then(res => { toast({ title: "Dati Ottimizzati" }); })
-      .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
-      .finally(() => setIsSuggesting(false));
+  function startDrawing(e: any) { 
+    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
+    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
+  }
+  function stopDrawing() { setIsDrawing(false); }
+  function draw(e: any) {
+    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
+    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
+  }
+
+  function handlePrintContract() {
+    const content = document.getElementById('contract-graphical-view');
+    if (!content) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
+    printWindow.document.write(`<html><head><title>Stampa Contratto</title>${styles}</head><body>${content.outerHTML}<script>window.onload=()=>{setTimeout(()=>{window.print();window.close();},500);};</script></body></html>`);
+    printWindow.document.close();
   }
 }
 
