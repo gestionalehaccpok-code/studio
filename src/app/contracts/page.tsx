@@ -122,7 +122,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const calculateTotalLordoForContract = (contract: Contract) => {
   const items = contract.items || [];
@@ -166,6 +165,7 @@ function ContrattiContent() {
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
   const wizardAttachmentInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
@@ -259,12 +259,13 @@ function ContrattiContent() {
   const [randomOtp, setRandomOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
   const [isSendingMail, setIsSendingMail] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isSendingPublicLink, setIsSendingPublicLink] = useState(false);
 
   const [isTraineeSelectionModalOpen, setIsTraineeSelectionModalOpen] = useState(false);
   const [targetTraineeSelectionItemIdx, setTargetTraineeSelectionItemIdx] = useState<number | null>(null);
   const [selectedTraineesToImport, setSelectedTraineesToImport] = useState<TraineeInfo[]>([]);
+
+  const currentLogo = useMemo(() => companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl, [companySettings.logoUrl]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -646,20 +647,6 @@ function ContrattiContent() {
     }
   };
 
-  const handleResolutionFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-    const newList = [...resolutionFiles];
-    for (let i = 0; i < files.length; i++) {
-      newList.push({
-        name: files[i].name,
-        size: (files[i].size / 1024).toFixed(1) + " KB",
-        file: files[i]
-      });
-    }
-    setResolutionFiles(newList);
-  };
-
   const handleAddPaymentEntry = () => {
     if (!selectedViewContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
@@ -939,33 +926,6 @@ function ContrattiContent() {
             <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
           </div>
 
-          {suspendedContractsList.length > 0 && (
-            <Card 
-              className="border-none shadow-2xl bg-gradient-to-br from-orange-500 to-orange-400 text-white rounded-[2.5rem] p-8 mb-8 cursor-pointer active:scale-[0.98] transition-all group relative overflow-hidden"
-              onClick={() => setIsSuspensionListModalOpen(true)}
-            >
-              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:rotate-12 transition-transform">
-                <AlertTriangle className="h-32 w-32" />
-              </div>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex items-center gap-6">
-                  <div className="p-4 bg-white/20 rounded-3xl shadow-inner backdrop-blur-md">
-                    <PauseCircle className="h-12 w-12 text-white" />
-                  </div>
-                  <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight">Lavorazioni Sospese</h2>
-                    <p className="text-xs font-bold uppercase opacity-80 tracking-widest mt-1">
-                      Ci sono {suspendedContractsList.length} servizi che richiedono attenzione immediata
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 bg-white/20 px-8 py-4 rounded-2xl font-black text-sm uppercase backdrop-blur-md group-hover:bg-white/30 transition-colors shadow-lg">
-                  Visualizza Blocchi <ChevronRight className="h-5 w-5" />
-                </div>
-              </div>
-            </Card>
-          )}
-
           <Card className="p-6 shadow-sm border-none bg-white">
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
@@ -1063,6 +1023,7 @@ function ContrattiContent() {
                       const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
                       const isSuspended = job.items?.some(i => i.status === 'suspended');
                       const client = allClients.find(c => c.id === job.clientId);
+                      const isAssigned = (job.globalAssignedToIds || []).length > 0;
                       
                       const assignedConsultant = users.find(u => 
                         (client?.assignedUserIds || []).includes(u.id) && 
@@ -1090,6 +1051,7 @@ function ContrattiContent() {
                                 <span className="text-primary">{progress}%</span>
                               </div>
                               <Progress value={progress} className="h-1.5" />
+                              <Badge variant="outline" className={cn("text-[7px] font-black uppercase border-none px-0 h-3", isAssigned ? "text-blue-600" : "text-slate-300")}>{isAssigned ? 'Preso in Carico' : 'Da Prendere'}</Badge>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1119,18 +1081,12 @@ function ContrattiContent() {
                                       <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                       <AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle>
                                       <AlertDialogDescription>
-                                        Sei sicuro di voler eliminare definitivamente la pratica <strong>{job.id}</strong>? 
-                                        Questa azione rimuoverà tutti i dati associati e non può essere annullata.
+                                        Sei sicuro di voler eliminare definitivamente la pratica <strong>{job.id}</strong>? Questa azione rimuoverà tutti i dati associati e non può essere annullata.
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
                                       <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                      <AlertDialogAction 
-                                        onClick={() => { deleteJob(job.id); toast({ title: "Contratto Eliminato" }); }} 
-                                        className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8"
-                                      >
-                                        Elimina Definitivamente
-                                      </AlertDialogAction>
+                                      <AlertDialogAction onClick={() => { deleteJob(job.id); toast({ title: "Contratto Eliminato" }); }} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
                                     </AlertDialogFooter>
                                   </AlertDialogContent>
                                 </AlertDialog>
@@ -1435,7 +1391,12 @@ function ContrattiContent() {
                       </TableRow>);
                     })}</TableBody></Table></div></div><div className="grid grid-cols-2 gap-8 mb-16" style={{ pageBreakInside: 'avoid' }}><div className="space-y-4"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Pagamento</h3><div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 shadow-inner space-y-4"><p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract.paymentMethod?.replace('_', ' ')}</p>{selectedViewContract.paymentMethod === 'bonifico' && <p className="text-[9px] font-mono font-bold text-primary break-all">{companySettings.iban}</p>}</div></div><div className="space-y-2 bg-slate-50 p-8 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>Imponibile Lordo</span><span>{(() => { const base = (selectedViewContract.items || []).reduce((acc, it) => acc + (it.price * ((it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1))), 0); return `€${base.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`; })()}</span></div>
-                      {selectedViewContract.adjustmentType && selectedViewContract.adjustmentType !== 'none' && (<div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>{selectedViewContract.adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({selectedViewContract.adjustmentPercentage}%)</span><span>{selectedViewContract.adjustmentType === 'discount' ? '-' : '+'} €{(() => { const base = (selectedViewContract.items || []).reduce((acc, it) => acc + (it.price * ((it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1))), 0); return (base * (selectedViewContract.adjustmentPercentage || 0) / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 }); })()}</span></div>)}
+                      {selectedViewContract.adjustmentType && selectedViewContract.adjustmentType !== 'none' && (
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                          <span>{selectedViewContract.adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({selectedViewContract.adjustmentPercentage}%)</span>
+                          <span>{selectedViewContract.adjustmentType === 'discount' ? '-' : '+'} €{(() => { const base = (selectedViewContract.items || []).reduce((acc, it) => acc + (it.price * ((it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1))), 0); return (base * (selectedViewContract.adjustmentPercentage || 0) / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 }); })()}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-[10px] font-bold text-slate-700 uppercase tracking-widest border-t pt-1 mt-1"><span>Totale Imponibile</span><span>€{selectedViewContract.value?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest"><span>IVA Totale</span><span>{(() => { const adjType = selectedViewContract.adjustmentType || 'none'; const adjPerc = selectedViewContract.adjustmentPercentage || 0; const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1); const vats = (selectedViewContract.items || []).reduce((acc, it) => { const billable = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1); const rigaTaxable = (it.price * billable) * adjFactor; return acc + (rigaTaxable * (it.taxRate ?? 22) / 100); }, 0); return `€${vats.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`; })()}</span></div>
                       <div className="h-px bg-slate-200 my-2"></div>
@@ -1460,7 +1421,7 @@ function ContrattiContent() {
               <div className="p-8 space-y-6 bg-white">
                 <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi come è stata risolta la sospensione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleResolutionFileChange} /></div>
+                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={(e) => { const files = e.target.files; if (!files) return; const newList = [...resolutionFiles]; for (let i = 0; i < files.length; i++) { newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] }); } setResolutionFiles(newList); }} /></div>
                   <div className="grid grid-cols-1 gap-2">
                     {resolutionFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}
                   </div>
@@ -1601,8 +1562,8 @@ function ContrattiContent() {
           <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
           <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e)=>targetTraineeItemIdx!==null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
         </div>
-      </Suspense>
-    </DashboardLayout>
+      </DashboardLayout>
+    </Suspense>
   );
 
   function startDrawing(e: any) { 
