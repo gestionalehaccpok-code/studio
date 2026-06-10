@@ -723,7 +723,7 @@ function InspectionsContent() {
                           <Input placeholder="Cerca cliente per ragione sociale o P.IVA..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-lg text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} disabled={!!editingReportId} />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {accessibleClients.filter(c => !clientSearch || c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber?.includes(clientSearch)).slice(0, 6).map(c => (
+                          {accessibleClients.filter(c => !clientSearch || c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber?.includes(clientSearch)).map(c => (
                             <div key={c.id} className={cn("p-6 rounded-[2rem] border-2 transition-all flex items-center justify-between bg-white cursor-pointer hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent shadow-sm")} onClick={() => { if (!editingReportId) { setSelectedClientId(c.id); checkScheduledSamplings(c.id); } }}>
                               <div className="min-w-0 pr-4">
                                 <p className="font-black text-sm uppercase text-slate-800 truncate">{c.name}</p>
@@ -1031,7 +1031,7 @@ function InspectionsContent() {
               <Alert className="bg-blue-50 border-blue-100 rounded-2xl shrink-0">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-xs font-medium text-blue-800">
-                  L'AI ha rilevato <strong>{proposedSamplings.length} campionamenti tecnici in attesa</strong> nello scadenzario per questo cliente. Desideri inserirli nel verbale d'ispezione corrente?
+                  L'AI ha rilevato <strong>{proposedSamplings.length} campionamenti tecnici in attesa</strong> nello scadenzario for questo cliente. Desideri inserirli nel verbale d'ispezione corrente?
                 </AlertDescription>
               </Alert>
               <ScrollArea className="flex-1 pr-4">
