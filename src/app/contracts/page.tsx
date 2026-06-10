@@ -199,6 +199,7 @@ function ContrattiContent() {
   const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
 
   const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [isSuspendedListModalOpen, setIsSuspendedListModalOpen] = useState(false);
   const [suspensionData, setSuspensionReason] = useState("");
   const [targetContractId, setTargetContractId] = useState<string | null>(null);
   const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
@@ -881,18 +882,6 @@ function ContrattiContent() {
     if(traineeExcelInputRef.current) traineeExcelInputRef.current.value="";
   };
 
-  const handleConfirmTraineeSelection = () => {
-    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
-    const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = nextItems[targetTraineeSelectionItemIdx].trainees || [];
-    const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
-    const toAdd = selectedTraineesToImport.filter(t => !currentNames.has(t.name.toLowerCase().trim())).map(t => ({ ...t, id: `T-CP-${Date.now()}-${Math.random()}` }));
-    nextItems[targetTraineeSelectionItemIdx].trainees = [...currentTrainees, ...toAdd];
-    nextItems[targetTraineeSelectionItemIdx].qty = nextItems[targetTraineeSelectionItemIdx].trainees.length;
-    setNewContractData({ ...newContractData, items: nextItems });
-    setIsTraineeSelectionModalOpen(false); setSelectedTraineesToImport([]); toast({ title: "Corsisti Importati" });
-  };
-
   function startDrawing(e: any) { 
     setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
     const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
@@ -926,46 +915,31 @@ function ContrattiContent() {
             <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
           </div>
 
-          {/* Card Sospensioni in Testa */}
+          {/* Card Sospensioni Unificata */}
           {suspendedContractsList.length > 0 && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
-              <div className="flex items-center gap-2 px-2">
-                <PauseCircle className="h-5 w-5 text-orange-600" />
-                <h2 className="text-sm font-black uppercase tracking-widest text-slate-800">Lavorazioni Sospese da Risolvere</h2>
-                <Badge className="bg-orange-500 text-white font-black text-[10px] shadow-sm">{suspendedContractsList.length}</Badge>
-              </div>
-              <ScrollArea className="w-full whitespace-nowrap pb-4">
-                <div className="flex gap-4">
-                  {suspendedContractsList.map((s, idx) => (
-                    <Card key={idx} className="w-[380px] shrink-0 border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-orange-500 hover:shadow-xl transition-all">
-                      <CardContent className="p-5 space-y-4">
-                        <div className="flex items-start justify-between">
-                          <div className="min-w-0 pr-2">
-                            <p className="text-[9px] font-black text-orange-600 uppercase tracking-tighter">{s.jobId}</p>
-                            <p className="font-black text-xs text-slate-800 uppercase truncate mt-1">{s.clientName}</p>
-                          </div>
-                          <Badge variant="outline" className="text-[7px] font-black uppercase border-orange-200 text-orange-600 bg-orange-50">Sospeso</Badge>
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase">
-                          <Briefcase className="h-3.5 w-3.5 text-primary opacity-60" />
-                          <span className="truncate">{s.serviceName}</span>
-                        </div>
-                        <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-slate-200 relative">
-                           <p className="text-[8px] font-black text-slate-400 uppercase mb-2 flex items-center gap-1.5"><AlertCircle className="h-3 w-3 text-orange-400" /> Motivazione Blocco</p>
-                           <p className="text-[10px] font-medium text-slate-600 italic whitespace-normal leading-relaxed line-clamp-2">"{s.reason}"</p>
-                        </div>
-                        <Button 
-                          className="w-full h-10 bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-green-100 gap-2 active:scale-95 transition-all"
-                          onClick={() => { setResolutionContractId(s.jobId); setIsResolveModalOpen(true); }}
-                        >
-                          <PlayCircle className="h-4 w-4" /> Risolvi Sospensione
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-                <ScrollBar orientation="horizontal" />
-              </ScrollArea>
+            <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+              <Card 
+                className="border-none shadow-lg bg-white rounded-[2rem] overflow-hidden border-l-8 border-l-orange-500 cursor-pointer hover:shadow-xl transition-all group"
+                onClick={() => setIsSuspendedListModalOpen(true)}
+              >
+                <CardContent className="p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-5">
+                    <div className="p-4 bg-orange-100 text-orange-600 rounded-2xl shadow-inner group-hover:scale-110 transition-transform">
+                      <PauseCircle className="h-10 w-10" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-black uppercase tracking-tight text-slate-800">Lavorazioni Sospese</h2>
+                      <p className="text-sm font-medium text-slate-500 uppercase tracking-widest mt-1">Ci sono {suspendedContractsList.length} blocchi tecnici da risolvere</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <Badge className="bg-orange-500 text-white font-black text-lg px-4 h-10 shadow-md animate-pulse">
+                      {suspendedContractsList.length}
+                    </Badge>
+                    <ChevronRight className="h-8 w-8 text-slate-300 group-hover:text-orange-500 transition-colors" />
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           )}
 
@@ -1499,13 +1473,62 @@ function ContrattiContent() {
               <div className="p-8 space-y-6 bg-white">
                 <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi come è stata risolta la sospensione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2 border-primary text-primary" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={(e) => { const files = e.target.files; if (!files) return; const newList = [...resolutionFiles]; for (let i = 0; i < files.length; i++) { newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] }); } setResolutionFiles(newList); }} /></div>
+                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={(e) => { const files = e.target.files; if (!files) return; const newList = [...resolutionFiles]; for (let i = 0; i < files.length; i++) { newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] }); } setResolutionFiles(newList); }} /></div>
                   <div className="grid grid-cols-1 gap-2">
                     {resolutionFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}
                   </div>
                 </div>
               </div>
               <DialogFooter className="p-8 border-t bg-green-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* Modal Elenco Sospensioni */}
+          <Dialog open={isSuspendedListModalOpen} onOpenChange={setIsSuspendedListModalOpen}>
+            <DialogContent className="sm:max-w-[750px] h-[75vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+              <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-orange-100 text-orange-600 rounded-2xl shadow-lg"><AlertTriangle className="h-8 w-8" /></div>
+                  <div><DialogTitle className="text-2xl font-black uppercase">Lavorazioni Sospese</DialogTitle><p className="text-[10px] font-bold text-orange-600 uppercase tracking-widest mt-1">Elenco blocchi tecnici attivi</p></div>
+                </div>
+              </DialogHeader>
+              <div className="flex-1 overflow-hidden bg-white">
+                <ScrollArea className="h-full">
+                  <div className="p-6 space-y-4">
+                    {suspendedContractsList.map((s, idx) => (
+                      <Card key={idx} className="border-none shadow-md bg-slate-50/50 rounded-2xl overflow-hidden border-l-4 border-l-orange-500 hover:shadow-xl transition-all group">
+                        <CardContent className="p-6 space-y-4">
+                          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                            <div className="min-w-0 pr-2">
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="text-[10px] font-black text-orange-600 uppercase tracking-tighter">{s.jobId}</p>
+                                <Badge className="bg-orange-500 text-white text-[7px] h-4 uppercase font-black">Sospeso</Badge>
+                              </div>
+                              <p className="font-black text-sm text-slate-800 uppercase truncate leading-tight">{s.clientName}</p>
+                              <p className="text-[10px] font-bold text-primary uppercase mt-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> {s.serviceName}</p>
+                            </div>
+                            <Button 
+                              className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl shadow-lg gap-2"
+                              onClick={() => { setIsSuspendedListModalOpen(false); setResolutionContractId(s.jobId); setIsResolveModalOpen(true); }}
+                            >
+                              <PlayCircle className="h-4 w-4" /> Risolvi Blocco
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[9px] font-bold text-slate-500 uppercase border-t pt-4">
+                            <div className="flex items-center gap-2"><Calendar className="h-3 w-3 opacity-40" /> Sospeso il: {s.date}</div>
+                          </div>
+                          <div className="bg-white p-4 rounded-xl border border-dashed border-orange-100 relative">
+                             <div className="absolute top-2 right-3 opacity-5"><AlertCircle className="h-10 w-10 text-orange-600" /></div>
+                             <p className="text-[8px] font-black text-orange-600 uppercase mb-1 flex items-center gap-1.5">Motivazione</p>
+                             <p className="text-[11px] font-medium text-slate-600 italic whitespace-normal leading-relaxed">"{s.reason}"</p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+              <DialogFooter className="p-6 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={()=>setIsSuspendedListModalOpen(false)} className="rounded-xl font-bold h-11 px-10">Chiudi</Button></DialogFooter>
             </DialogContent>
           </Dialog>
 
@@ -1638,6 +1661,11 @@ function ContrattiContent() {
     ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
   }
   function stopDrawing() { setIsDrawing(false); }
+  function draw(e: any) {
+    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
+    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
+  }
 }
 
 export default function ContrattiPage() {
