@@ -203,7 +203,6 @@ function ContrattiContent() {
   const [targetContractId, setTargetContractId] = useState<string | null>(null);
   const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
 
-  // Sospensioni Resolution States
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
   const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
   const [resolutionMessage, setResolutionMessage] = useState("");
@@ -570,7 +569,23 @@ function ContrattiContent() {
       else if ((signatureMethod === 'otp' || signatureMethod === 'email_otp') && enteredOtp === randomOtp) finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
     }
     const uniqueId = editingJobId || `PRT-${format(new Date(), 'yyyyMMdd-HHmmss')}`;
-    const finalContract: Contract = { ...newContractData, id: uniqueId, clientId: targetClientId!, status, startDate: format(new Date(), 'yyyy-MM-dd'), value: adjustedTotal, createdBy: newContractData.createdBy || currentUserProfile.id, paymentStatus: status === 'draft' ? 'da_incassare' : ((newContractData.initialPayment || 0) >= grandTotal - 0.01 ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')), installments: wizardInstallments, signature: finalSignature || newContractData.signature || null } as Contract;
+    
+    // Aggiornamento data: se salvato come attivo, prendiamo la data odierna
+    // Se era una bozza e viene attivato, la data di stipula diventa quella odierna
+    const startDate = status === 'active' ? format(new Date(), 'yyyy-MM-dd') : (newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
+
+    const finalContract: Contract = { 
+      ...newContractData, 
+      id: uniqueId, 
+      clientId: targetClientId!, 
+      status, 
+      startDate, 
+      value: adjustedTotal, 
+      createdBy: newContractData.createdBy || currentUserProfile.id, 
+      paymentStatus: status === 'draft' ? 'da_incassare' : ((newContractData.initialPayment || 0) >= grandTotal - 0.01 ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')), 
+      installments: wizardInstallments, 
+      signature: finalSignature || newContractData.signature || null 
+    } as Contract;
     
     if (editingJobId) updateJob(editingJobId, JSON.parse(JSON.stringify(finalContract)));
     else {
@@ -952,7 +967,6 @@ function ContrattiContent() {
 
         <Card className="p-6 shadow-sm border-none bg-white">
           <div className="space-y-6">
-            {/* Prima riga: protocollo, cliente */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocollo</Label>
@@ -964,7 +978,6 @@ function ContrattiContent() {
               </div>
             </div>
 
-            {/* Seconda riga: filtro lavorazione e filtro incassi */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Lavorazione</Label>
@@ -994,7 +1007,6 @@ function ContrattiContent() {
               </div>
             </div>
 
-            {/* Terza riga: consulente emittente e periodo date */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Consulente Emittente</Label>
@@ -1079,7 +1091,9 @@ function ContrattiContent() {
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => updateJob(job.id, { status: 'archiviata' })} title="Archivia"><Archive className="h-4 w-4" /></Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}><Eye className="h-4 w-4" /></Button>
-                            {isAdminOrOffice && (<Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }}><Pencil className="h-4 w-4" /></Button>)}
+                            {(isAdminOrOffice || (job.status === 'draft' && job.createdBy === currentUserProfile?.id)) && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }}><Pencil className="h-4 w-4" /></Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1252,7 +1266,17 @@ function ContrattiContent() {
                         }} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] font-black uppercase">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /><Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button></div>)}</div>)}</Card></div></ScrollArea>
                 )}
               </div>
-              <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewJobOpen(false)} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 6 ? handleNextStep() : handleSaveContract('active')} disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (wizardStep === 1 && (clientType === 'existing' ? !newContractData.clientId : (clientType === 'quote' ? !newContractData.groupId : (!newClientData.name || !newClientData.email || !newClientData.vatNumber))))} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg gap-2">{wizardStep === 6 ? (editingJobId ? "Aggiorna" : "Acquisisci") : "Avanti"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
+              <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0">
+                <Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewJobOpen(false)} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+                <div className="flex gap-3">
+                  {wizardStep >= 2 && (
+                    <Button variant="outline" onClick={() => handleSaveContract('draft')} className="font-bold h-12 px-6 rounded-xl border-primary text-primary gap-2">
+                      <Save className="h-4 w-4" /> Salva in Bozza
+                    </Button>
+                  )}
+                  <Button onClick={() => wizardStep < 6 ? handleNextStep() : handleSaveContract('active')} disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (wizardStep === 1 && (clientType === 'existing' ? !newContractData.clientId : (clientType === 'quote' ? !newContractData.groupId : (!newClientData.name || !newClientData.email || !newClientData.vatNumber))))} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg gap-2">{wizardStep === 6 ? (editingJobId ? "Aggiorna" : "Acquisisci") : "Avanti"} <ChevronRight className="h-5 w-5" /></Button>
+                </div>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         </Suspense>
