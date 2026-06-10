@@ -586,12 +586,16 @@ function ContrattiContent() {
     if (editingJobId) updateJob(editingJobId, JSON.parse(JSON.stringify(finalContract)));
     else {
       addJob(JSON.parse(JSON.stringify(finalContract)));
-      if (status === 'active') {
-        setLastAcquiredContractId(uniqueId);
-        setIsPostAcquisitionModalOpen(true);
-      }
     }
-    setIsNewJobOpen(false); resetWizard(); toast({ title: status === 'active' ? "Contratto Salvato" : "Bozza Salvata" });
+
+    if (status === 'active') {
+      setLastAcquiredContractId(uniqueId);
+      setIsPostAcquisitionModalOpen(true);
+    }
+
+    setIsNewJobOpen(false); 
+    resetWizard(); 
+    toast({ title: status === 'active' ? "Contratto Salvato" : "Bozza Salvata" });
   };
 
   const handleResolveSuspension = async () => {
@@ -1006,11 +1010,13 @@ function ContrattiContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Consulente Emittente</Label>
-                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <Select value={filterConsultant} onValueChange={setFilterConsultant}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Tutti</SelectItem>
-                    {users.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1177,9 +1183,11 @@ function ContrattiContent() {
               </DialogHeader>
               <div className="flex-1 overflow-hidden bg-slate-50/30">
                 {wizardStep === 1 && (
-                  <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><RadioGroup value={clientType} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-3 gap-6"><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('existing')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'existing' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><Building2 className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Cliente Esistente</Label></div></div></Card><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'quote' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('quote')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'quote' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><FileBadge className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Da Preventivo</Label></div></div></Card><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('manual')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'manual' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><UserPlus className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Nuovo Cliente</Label></div></div></Card></RadioGroup>{clientType === 'existing' && (<div className="space-y-6 animate-in fade-in"><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca tra i tuoi clienti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>{clientSearch.trim().length >= 2 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">{accessibleClientsForWizard.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 10).map(c => (
-                    <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all rounded-3xl", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "bg-white")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}><div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p></div>{newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}</Card>
-                  ))}</div>)}</div>)}{clientType === 'quote' && (<div className="space-y-6 animate-in fade-in"><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca preventivo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{availableQuotesToImport.filter(q => q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase())).slice(0, 10).map(q => (
+                  <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><RadioGroup value={clientType} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-3 gap-6"><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('existing')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'existing' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><Building2 className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Cliente Esistente</Label></div></div></Card><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'quote' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('quote')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'quote' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><FileBadge className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Da Preventivo</Label></div></div></Card><Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm rounded-[2rem]", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white")} onClick={()=>setClientCreationMode('manual')}><div className="flex flex-col items-center text-center gap-4"><div className={cn("p-4 rounded-2xl", clientType === 'manual' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><UserPlus className="h-8 w-8" /></div><div><Label className="font-black uppercase text-sm cursor-pointer">Nuovo Cliente</Label></div></div></Card></RadioGroup>{clientType === 'existing' && (
+                    <div className="space-y-6 animate-in fade-in"><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca tra i tuoi clienti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>{clientSearch.trim().length >= 2 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{accessibleClientsForWizard.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 10).map(c => (
+                        <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all rounded-3xl", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "bg-white")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}><div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p></div>{newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}</Card>
+                      ))}</div>)}</div>)}{clientType === 'quote' && (<div className="space-y-6 animate-in fade-in"><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca preventivo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{availableQuotesToImport.filter(q => q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase())).slice(0, 10).map(q => (
                     <Card key={q.id} className={cn("p-6 border-2 cursor-pointer transition-all rounded-3xl", newContractData.groupId === q.id ? "border-primary bg-primary/5" : "bg-white")} onClick={() => handleImportQuote(q)}><div><p className="font-black uppercase text-slate-800">{q.clientName}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{q.id} • €{q.value.toLocaleString('it-IT')}</p></div>{newContractData.groupId === q.id && <CheckCircle2 className="h-5 w-5 text-primary" />}</Card>
                   ))}</div></div>)}{clientType === 'manual' && (<div className="bg-white p-10 rounded-[2.5rem] shadow-xl space-y-8"><ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment /></div>)}</div></ScrollArea>
                 )}
@@ -1243,7 +1251,9 @@ function ContrattiContent() {
                               </div>
                               <Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={()=>handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx===idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button>
                             </div>
-                            {item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (<div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t transition-all"><div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setNewContractData({...newContractData, items:n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>))}</div>)}
+                            {item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (
+                              <div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t transition-all"><div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setNewContractData({...newContractData, items:n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>
+                            ))}</div>)}
                           </div>
                         )}
                       </Card>
@@ -1310,16 +1320,53 @@ function ContrattiContent() {
                   </ScrollArea>
                 )}
                 {wizardStep === 6 && (
-                  <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" />{!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}</div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
-                          const client = allClients.find(c => c.id === newContractData.clientId);
-                          const targetEmail = clientType === 'existing' ? client?.email : newClientData.email;
-                          const targetPhone = clientType === 'existing' ? client?.phone : newClientData.phone;
-                          const code = Math.floor(100000 + Math.random() * 900000).toString();
-                          setRandomOtp(code); setOtpSent(true);
-                          const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
-                          if (signatureMethod === 'otp') window.open(`https://wa.me/${targetPhone?.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
-                          else { if (mailSettings?.enabled && targetEmail) { setIsSendingMail(true); try { await sendOtpEmail(mailSettings, targetEmail!, code, 'contratto'); toast({ title: "Email Inviata" }); } catch (error) { window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; } finally { setIsSendingMail(false); } } else if (targetEmail) window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
-                        }} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] font-black uppercase">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /><Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button></div>)}</div>)}</Card></div></ScrollArea>
+                  <ScrollArea className="h-full p-10 animate-in fade-in">
+                    <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
+                      <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4">
+                        <PenTool className="h-12 w-12" />
+                      </div>
+                      <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
+                      <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none">
+                        <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}>
+                          <TabsList className="bg-slate-100 p-1 rounded-xl w-full">
+                            <TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger>
+                            <TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger>
+                            <TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger>
+                          </TabsList>
+                        </Tabs>
+                        {signatureMethod === 'grafica' ? (
+                          <div className="space-y-4 flex flex-col items-center">
+                            <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative">
+                              <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" />
+                              {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}
+                            </div>
+                            <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button>
+                          </div>
+                        ) : (
+                          <div className="space-y-6">
+                            {!otpSent ? (
+                              <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
+                                const client = allClients.find(c => c.id === newContractData.clientId);
+                                const targetEmail = clientType === 'existing' ? client?.email : newClientData.email;
+                                const targetPhone = clientType === 'existing' ? client?.phone : newClientData.phone;
+                                const code = Math.floor(100000 + Math.random() * 900000).toString();
+                                setRandomOtp(code); setOtpSent(true);
+                                const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
+                                if (signatureMethod === 'otp') window.open(`https://wa.me/${targetPhone?.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
+                                else { if (mailSettings?.enabled && targetEmail) { setIsSendingMail(true); try { await sendOtpEmail(mailSettings, targetEmail!, code, 'contratto'); toast({ title: "Email Inviata" }); } catch (error) { window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; } finally { setIsSendingMail(false); } } else if (targetEmail) window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
+                              }} disabled={isSendingMail}>{isSendingMail && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Invia Codice Validazione</Button>
+                            ) : (
+                              <div className="space-y-4">
+                                <Label className="text-[10px] font-black uppercase">Inserisci Codice</Label>
+                                <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none shadow-inner" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
+                                <Button variant="link" size="sm" className="text-[10px] font-bold" onClick={()=>setOtpSent(false)}>Invia di nuovo</Button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    </div>
+                  </ScrollArea>
                 )}
               </div>
               <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0">
