@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -555,11 +554,11 @@ function QuotesContent() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Dal</Label>
-              <Input type="date" value={dateFrom || ""} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              <Input type="date" value={dateFrom || ""} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Al</Label>
-              <Input type="date" value={dateTo || ""} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              <Input type="date" value={dateTo || ""} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
             </div>
             {isAdminOrOffice && (
               <div className="space-y-1.5">
@@ -736,7 +735,7 @@ function QuotesContent() {
                         </div>
                         {clientSearch.trim().length >= 2 ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).slice(0, 8).map(c => (
+                            {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).map(c => (
                               <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between rounded-3xl", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
                                 <div className="min-w-0 pr-4">
                                   <p className="font-black text-xs uppercase truncate">{c.name}</p>
