@@ -410,6 +410,43 @@ function ContrattiContent() {
     }).sort((a, b) => b.id.localeCompare(a.id));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading, dateFrom, dateTo]);
 
+  const suspendedContractsList = useMemo(() => {
+    if (!isMounted || !currentUserProfile || isJobsLoading) return [];
+    const list: any[] = [];
+    
+    // Visibility filter per le sospensioni in testa
+    let baseJobs = allJobs;
+    if (!isAdminOrOffice) {
+      const fullTeamIds = Array.from(new Set([...myIdentityAliases, ...(currentUserProfile.managedConsultantIds || [])]));
+      baseJobs = allJobs.filter(j => {
+        const client = allClients.find(c => c.id === j.clientId);
+        return fullTeamIds.includes(j.createdBy || "") || (client?.assignedUserIds || []).some(uid => fullTeamIds.includes(uid));
+      });
+    }
+
+    baseJobs.forEach(j => {
+      if (j.status === 'scheduled' || j.status === 'draft') return;
+      const client = allClients.find(c => c.id === j.clientId);
+      if (!client || client.isArchived) return;
+
+      j.items?.forEach((item, index) => {
+        if (item.status === 'suspended') {
+          list.push({
+            id: j.id,
+            jobId: j.id,
+            clientId: j.clientId,
+            clientName: client.name,
+            serviceName: item.name,
+            reason: item.suspensionInfo?.reason || "Motivazione non specificata",
+            date: item.suspensionInfo?.date || "N/D",
+            itemIndex: index
+          });
+        }
+      });
+    });
+    return list;
+  }, [allJobs, allClients, isMounted, currentUserProfile, isAdminOrOffice, myIdentityAliases, isJobsLoading]);
+
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredJobs.slice(startIndex, startIndex + pageSize);
@@ -889,6 +926,49 @@ function ContrattiContent() {
             <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
           </div>
 
+          {/* Card Sospensioni in Testa */}
+          {suspendedContractsList.length > 0 && (
+            <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
+              <div className="flex items-center gap-2 px-2">
+                <PauseCircle className="h-5 w-5 text-orange-600" />
+                <h2 className="text-sm font-black uppercase tracking-widest text-slate-800">Lavorazioni Sospese da Risolvere</h2>
+                <Badge className="bg-orange-500 text-white font-black text-[10px] shadow-sm">{suspendedContractsList.length}</Badge>
+              </div>
+              <ScrollArea className="w-full whitespace-nowrap pb-4">
+                <div className="flex gap-4">
+                  {suspendedContractsList.map((s, idx) => (
+                    <Card key={idx} className="w-[380px] shrink-0 border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-orange-500 hover:shadow-xl transition-all">
+                      <CardContent className="p-5 space-y-4">
+                        <div className="flex items-start justify-between">
+                          <div className="min-w-0 pr-2">
+                            <p className="text-[9px] font-black text-orange-600 uppercase tracking-tighter">{s.jobId}</p>
+                            <p className="font-black text-xs text-slate-800 uppercase truncate mt-1">{s.clientName}</p>
+                          </div>
+                          <Badge variant="outline" className="text-[7px] font-black uppercase border-orange-200 text-orange-600 bg-orange-50">Sospeso</Badge>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase">
+                          <Briefcase className="h-3.5 w-3.5 text-primary opacity-60" />
+                          <span className="truncate">{s.serviceName}</span>
+                        </div>
+                        <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-slate-200 relative">
+                           <p className="text-[8px] font-black text-slate-400 uppercase mb-2 flex items-center gap-1.5"><AlertCircle className="h-3 w-3 text-orange-400" /> Motivazione Blocco</p>
+                           <p className="text-[10px] font-medium text-slate-600 italic whitespace-normal leading-relaxed line-clamp-2">"{s.reason}"</p>
+                        </div>
+                        <Button 
+                          className="w-full h-10 bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-green-100 gap-2 active:scale-95 transition-all"
+                          onClick={() => { setResolutionContractId(s.jobId); setIsResolveModalOpen(true); }}
+                        >
+                          <PlayCircle className="h-4 w-4" /> Risolvi Sospensione
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </div>
+          )}
+
           <Card className="p-6 shadow-sm border-none bg-white">
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
@@ -1128,7 +1208,7 @@ function ContrattiContent() {
                     );})}</div></ScrollArea>
                 )}
                 {wizardStep === 4 && (
-                  <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati</h3><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6"><div className="space-y-3"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label><Textarea placeholder="Istruzioni operative..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium" value={newContractData.officeNotes || ""} onChange={e=>setNewContractData({...newContractData, officeNotes:e.target.value})} /></div><Separator /><div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label><Button variant="outline" size="sm" className="rounded-xl font-bold gap-2 border-primary text-primary" onClick={() => wizardAttachmentInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Carica File</Button><input type="file" className="hidden" ref={wizardAttachmentInputRef} onChange={async (e) => { const file = e.target.files?.[0]; if(!file) return; setIsUploadingIntegration(true); try { const path = `attachments/wizard/${Date.now()}_${file.name}`; const url = await uploadFileToStorage(storage, file, path); setNewContractData(prev => ({ ...prev, attachments: [...(prev.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }] })); toast({ title: "Allegato caricato" }); } catch(err){toast({title:"Errore caricamento", variant:"destructive"});} finally {setIsUploadingIntegration(false);}}} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{newContractData.attachments?.map((file, i) => (<div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group"><div className="flex items-center gap-3"><div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setNewContractData({...newContractData, attachments:newContractData.attachments?.filter((_,idx)=>idx!==i)})}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div></Card></div></ScrollArea>
+                  <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati</h3><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6"><div className="space-y-3"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label><Textarea placeholder="Istruzioni operative..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium" value={newContractData.officeNotes || ""} onChange={e=>setNewContractData({...newContractData, officeNotes:e.target.value})} /></div><Separator /><div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label><Button variant="outline" size="sm" className="rounded-xl font-bold gap-2 border-primary text-primary" onClick={() => wizardAttachmentInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Carica File</Button><input type="file" className="hidden" ref={wizardAttachmentInputRef} onChange={async (e) => { const file = e.target.files?.[0]; if(!file) return; setIsUploadingIntegration(true); try { const path = `attachments/wizard/${Date.now()}_${file.name}`; const url = await uploadFileToStorage(storage, file, path); setNewContractData(prev => ({ ...prev, attachments: [...(prev.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }] })); toast({ title: "Allegato caricato" }); } catch(err){toast({title:"Errore caricamento", variant:"destructive"});} finally {setIsUploadingIntegration(false);}}} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{newContractData.attachments?.map((file, i) => (<div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group"><div className="flex items-center gap-3"><div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div></div><Button variant="ghost" size="icon" className="h-4 w-4 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setNewContractData({...newContractData, attachments:newContractData.attachments?.filter((_,idx)=>idx!==i)})}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div></Card></div></ScrollArea>
                 )}
                 {wizardStep === 5 && (
                   <ScrollArea className="h-full p-10">
@@ -1419,7 +1499,7 @@ function ContrattiContent() {
               <div className="p-8 space-y-6 bg-white">
                 <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi come è stata risolta la sospensione..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={(e) => { const files = e.target.files; if (!files) return; const newList = [...resolutionFiles]; for (let i = 0; i < files.length; i++) { newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] }); } setResolutionFiles(newList); }} /></div>
+                  <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase">Documentazione Integrativa</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-2 border-primary text-primary" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={(e) => { const files = e.target.files; if (!files) return; const newList = [...resolutionFiles]; for (let i = 0; i < files.length; i++) { newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] }); } setResolutionFiles(newList); }} /></div>
                   <div className="grid grid-cols-1 gap-2">
                     {resolutionFiles.map((f, i) => (<div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group"><div className="flex items-center gap-3"><FileText className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive rounded-lg" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>))}
                   </div>
@@ -1558,11 +1638,6 @@ function ContrattiContent() {
     ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
   }
   function stopDrawing() { setIsDrawing(false); }
-  function draw(e: any) {
-    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
-    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
-    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
-  }
 }
 
 export default function ContrattiPage() {
