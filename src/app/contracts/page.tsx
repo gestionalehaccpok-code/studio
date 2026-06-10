@@ -109,6 +109,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import ClientForm from "@/components/clients/ClientForm";
 import * as XLSX from 'xlsx';
@@ -569,9 +570,6 @@ function ContrattiContent() {
       else if ((signatureMethod === 'otp' || signatureMethod === 'email_otp') && enteredOtp === randomOtp) finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
     }
     const uniqueId = editingJobId || `PRT-${format(new Date(), 'yyyyMMdd-HHmmss')}`;
-    
-    // Aggiornamento data: se salvato come attivo, prendiamo la data odierna
-    // Se era una bozza e viene attivato, la data di stipula diventa quella odierna
     const startDate = status === 'active' ? format(new Date(), 'yyyy-MM-dd') : (newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
 
     const finalContract: Contract = { 
@@ -1048,6 +1046,7 @@ function ContrattiContent() {
                     <TableHead className="font-bold uppercase text-[10px]">ID Pratica</TableHead>
                     <TableHead className="uppercase text-[10px]">Committente</TableHead>
                     <TableHead className="uppercase text-[10px]">Consulente</TableHead>
+                    <TableHead className="uppercase text-[10px] w-[150px]">Avanzamento</TableHead>
                     <TableHead className="uppercase text-[10px] w-[180px]">Totale Contratto</TableHead>
                     <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                   </TableRow>
@@ -1080,6 +1079,15 @@ function ContrattiContent() {
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         <TableCell><span className="text-[10px] font-black uppercase text-slate-600">{assignedConsultant?.name || 'N/D'}</span></TableCell>
                         <TableCell>
+                          <div className="flex flex-col gap-1.5 w-full max-w-[120px]">
+                            <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
+                              <span>Status</span>
+                              <span className="text-primary">{progress}%</span>
+                            </div>
+                            <Progress value={progress} className="h-1.5" />
+                          </div>
+                        </TableCell>
+                        <TableCell>
                           <div className="flex flex-col gap-1">
                             <span className="font-black text-xs text-slate-800">€{calculateTotalLordoForContract(job).toLocaleString('it-IT')}</span>
                             {getPaymentBadge(job.paymentStatus)}
@@ -1101,6 +1109,29 @@ function ContrattiContent() {
                   })}
                 </TableBody>
               </Table>
+              <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="text-xs font-bold text-slate-500">Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti</div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400">Righe:</Label>
+                    <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                      <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
@@ -1292,7 +1323,9 @@ function ContrattiContent() {
                 </div>
                 <div className="flex gap-3">
                   <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingContractId && (async () => { const contract = allJobs.find(j => j.id === viewingContractId); const client = allClients.find(c => c.id === contract?.clientId); if (!client?.email || !mailSettings?.enabled) return; setIsSendingPublicLink(true); try { await sendDocumentNotificationEmail(mailSettings, client.email, contract!.id, 'contratto', client.name, window.location.origin); toast({ title: "Link Inviato" }); } catch (e) { toast({ title: "Errore Invio", variant: "destructive" }); } finally { setIsSendingPublicLink(false); } })()} disabled={isSendingPublicLink}>{isSendingPublicLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Invia Link Contratto</Button>
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}><Printer className="h-4 w-4" /> Stampa Contratto</Button>
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
+                    <Printer className="h-4 w-4" /> Stampa Contratto
+                  </Button>
                   <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center shadow-sm", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
                 </div>
               </div>
