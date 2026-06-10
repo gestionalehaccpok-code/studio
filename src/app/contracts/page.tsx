@@ -122,7 +122,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 
 const calculateTotalLordoForContract = (contract: Contract) => {
   const items = contract.items || [];
@@ -261,7 +260,6 @@ function ContrattiContent() {
   const [enteredOtp, setEnteredOtp] = useState("");
   const [isSendingMail, setIsSendingMail] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isSuggesting, setIsSuggesting] = useState(false);
   const [isSendingPublicLink, setIsSendingPublicLink] = useState(false);
 
   const [isTraineeSelectionModalOpen, setIsTraineeSelectionModalOpen] = useState(false);
@@ -409,7 +407,7 @@ function ContrattiContent() {
       }
 
       return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesProcessing && matchesDate;
-    }).sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+    }).sort((a, b) => b.startDate.localeCompare(a.startDate));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading, dateFrom, dateTo]);
 
   const suspendedContractsList = useMemo(() => {
