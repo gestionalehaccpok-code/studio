@@ -217,6 +217,7 @@ function ContrattiContent() {
   const [clientSearch, setClientSearch] = useState("");
   const [quoteSearch, setQuoteSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [serviceSearch, setServiceSearch] = useState("");
   
   const [newClientData, setNewClientData] = useState<Partial<Client>>({
@@ -545,6 +546,16 @@ function ContrattiContent() {
           toast({ title: "Attenzione", description: "Compila i dati obbligatori.", variant: "destructive" });
           return;
         }
+        setFormData({
+          ...formData,
+          clientName: newClientData.name,
+          vatNumber: newClientData.vatNumber,
+          email: newClientData.email,
+          phone: newClientData.phone,
+          address: newClientData.address,
+          city: newClientData.city,
+          province: newClientData.province
+        });
       }
     }
     if (wizardStep === 2 && (!newContractData.items || newContractData.items.length === 0)) {
@@ -1136,17 +1147,41 @@ function ContrattiContent() {
                 {wizardStep === 2 && (
                   <div className="flex h-full overflow-hidden flex-col bg-white">
                     <div className="p-6 border-b space-y-4">
+                      {selectedWizardCategory !== 'all' && (
+                        <div className="flex flex-wrap gap-2 items-center mb-2 animate-in slide-in-from-top-2">
+                          <Badge variant="outline" className="text-[10px] font-black uppercase text-slate-400 border-none px-0">Sottocategorie:</Badge>
+                          <Button 
+                            variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setSelectedWizardSubcategory('all')} 
+                            className="h-8 text-[9px] font-black uppercase rounded-xl"
+                          >
+                            Tutte
+                          </Button>
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx} 
+                              variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setSelectedWizardSubcategory(sub)} 
+                              className="h-8 text-[9px] font-black uppercase rounded-xl"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
                       <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div>
                     </div>
                     <div className="flex-1 flex overflow-hidden">
                       <div className="w-72 border-r p-6 space-y-4 shrink-0">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie</Label>
-                        <ScrollArea className="h-full"><div className="space-y-1 pr-4"><Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory('all')}>Tutte le categorie</Button>{categories.map(cat => (
-                          <Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory(cat.name)}>{cat.name}</Button>
+                        <ScrollArea className="h-full"><div className="space-y-1 pr-4"><Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}>Tutte le categorie</Button>{categories.map(cat => (
+                          <Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}>{cat.name}</Button>
                         ))}</div></ScrollArea>
                       </div>
                       <ScrollArea className="flex-1 p-8 bg-slate-50/30">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all rounded-3xl", (newContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                           const items = newContractData.items || [];
                           if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
@@ -1415,7 +1450,7 @@ function ContrattiContent() {
 
                     <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                       {isAdminOrOffice ? (
-                        <ScrollArea className="flex-1 p-10"><div className="max-w-4xl mx-auto space-y-12 pb-12"><Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden"><CardHeader className="bg-slate-50/80 border-b py-4"><div className="flex items-center gap-3"><Users className="h-5 w-5 text-blue-600" /><div><CardTitle className="text-sm font-black uppercase tracking-tight">Team Operativo</CardTitle><CardDescription className="text-[10px] font-bold uppercase">Membri incaricati</CardDescription></div></div></CardHeader><CardContent className="p-6"><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                        <ScrollArea className="flex-1 p-10"><div className="max-w-5xl mx-auto space-y-12 pb-12"><Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden"><CardHeader className="bg-slate-50/80 border-b py-4"><div className="flex items-center gap-3"><Users className="h-5 w-5 text-blue-600" /><div><CardTitle className="text-sm font-black uppercase tracking-tight">Team Operativo</CardTitle><CardDescription className="text-[10px] font-bold uppercase">Membri incaricati</CardDescription></div></div></CardHeader><CardContent className="p-6"><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
                           <div key={u.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedViewContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} onClick={() => { const current = selectedViewContract.globalAssignedToIds || []; const next = current.includes(u.id) ? current.filter(id => id !== u.id) : [...current, u.id]; updateJob(selectedViewContract.id, { globalAssignedToIds: next }); }}><Checkbox checked={(selectedViewContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => {}} /><span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span></div>
                         ))}</div></CardContent></Card><div className="space-y-8">{selectedViewContract.items?.map((item, idx) => (<Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-500">
                           <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
@@ -1657,6 +1692,14 @@ function ContrattiContent() {
       </DashboardLayout>
     </Suspense>
   );
+
+  function handleAiPopulate(notes: string) {
+    setIsSuggesting(true);
+    populateInspectionReport({ reportDetails: notes })
+      .then(res => { setReportNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
+      .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
+      .finally(() => setIsSuggesting(false));
+  }
 
   function startDrawing(e: any) { 
     setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
