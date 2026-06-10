@@ -68,7 +68,9 @@ import {
   CalendarDays,
   CreditCard,
   CornerDownRight,
-  Percent
+  Percent,
+  Fingerprint,
+  Hash
 } from "lucide-react";
 import { 
   Table, 
@@ -1324,11 +1326,24 @@ export default function OfficeTasksPage() {
                   <ScrollArea className="flex-1 p-4 md:p-10">
                     <div className="max-w-5xl mx-auto space-y-10 pb-20">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
-                          <div>
-                            <p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
+                        <Card className="p-8 rounded-[2.5rem] border-none shadow-xl bg-white space-y-6 relative overflow-hidden">
+                          <div className="absolute top-0 right-0 p-6 opacity-5"><Building2 className="h-24 w-24" /></div>
+                          <h4 className="text-[11px] font-black uppercase text-primary tracking-[0.2em] border-b pb-2 flex items-center gap-2"><Building2 className="h-4 w-4" /> Anagrafica Cliente Completa</h4>
+                          <div className="space-y-6">
+                            <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Ragione Sociale</Label><p className="font-black text-xl text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p></div>
+                            <div className="grid grid-cols-2 gap-6">
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">P.IVA / C.F.</Label><p className="text-xs font-bold text-slate-700">{selectedViewClient?.vatNumber || '—'}</p></div>
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Codice SDI</Label><p className="text-xs font-black text-primary font-mono">{selectedViewClient?.sdi || '—'}</p></div>
+                            </div>
+                            <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Sede Operativa</Label><p className="text-xs font-medium text-slate-600 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div>
+                            <div className="grid grid-cols-2 gap-6">
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email PEC</Label><p className="text-[10px] font-bold text-slate-700 lowercase truncate">{selectedViewClient?.pec || '—'}</p></div>
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email Ordinaria</Label><p className="text-[10px] font-bold text-primary lowercase truncate">{selectedViewClient?.email || '—'}</p></div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-6">
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Contatto Telefonico</Label><p className="text-xs font-bold text-slate-700">{selectedViewClient?.phone || '—'}</p></div>
+                              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Responsabile OSA</Label><p className="text-xs font-black text-slate-800 uppercase">{selectedViewClient?.osaResponsible || '—'}</p></div>
+                            </div>
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -1365,7 +1380,7 @@ export default function OfficeTasksPage() {
                             <Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button>
                           </div>
                           <div className="space-y-4">
-                            <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap leading-relaxed">"{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}"</div>
                             {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 && (
                               <div className="space-y-2 pt-2">
                                 <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 px-1"><Paperclip className="h-3 w-3" /> Allegati Originali Pratica</p>
@@ -1380,7 +1395,7 @@ export default function OfficeTasksPage() {
                             )}
                             {selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
                               <div className="space-y-3 pt-2">
-                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Storico Integrazioni</p>
+                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2 px-1"><RefreshCw className="h-3 w-3" /> Storico Integrazioni Team</p>
                                 {selectedViewContract.integrations.map((int: IntegrationEntry) => (
                                   <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 relative group/int">
                                     <div className="flex justify-between items-center">
@@ -1660,7 +1675,7 @@ export default function OfficeTasksPage() {
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
                                   <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
                                   {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                  <p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p>
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name} - Divisione Commerciale</p>
                                 </>
                               );
                             })()}
