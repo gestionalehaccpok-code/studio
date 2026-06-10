@@ -658,7 +658,7 @@ export default function OfficeTasksPage() {
     
     const totalPaid = (selectedViewContract.initialPayment || 0) + 
                       (selectedViewContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const newStatus = totalPaid >= calculateTotalLordoForContract(selectedViewContract) - 0.01 ? 'saldato' : 'parziale';
     
@@ -1322,7 +1322,7 @@ export default function OfficeTasksPage() {
 
                 <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 p-4 md:p-10">
-                    <div className="max-w-4xl mx-auto space-y-10 pb-20">
+                    <div className="max-w-5xl mx-auto space-y-10 pb-20">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
@@ -1439,7 +1439,7 @@ export default function OfficeTasksPage() {
                         <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
                         {selectedViewContract.items?.map((item: ContractLineItem, idx: number) => {
                           const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
-                          const isFormazione = serviceInfo?.type === 'formazione';
+                          const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
                           return (
                             <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                               <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
@@ -1583,7 +1583,7 @@ export default function OfficeTasksPage() {
                           <div className="space-y-4">
                             {selectedViewContract?.installments?.map((inst, idx) => (
                               <Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2 transition-all group", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent shadow-sm")}>
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex items-center justify-between gap-4">
                                   <div className="flex items-center gap-4">
                                     <Checkbox checked={inst.paid} onCheckedChange={() => isAdminOrOffice && handleToggleInstallmentPaid(idx)} disabled={!isAdminOrOffice} />
                                     <div className="grid grid-cols-2 gap-4">
