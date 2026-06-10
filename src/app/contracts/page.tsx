@@ -92,7 +92,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, addMonths, startOfDay, endOfDay, isValid, isPast } from "date-fns";
+import { format, parseISO, addMonths, startOfDay, endOfDay, isValid, isPast, isWithinInterval } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, IntegrationEntry, ResolutionEntry, ChecklistTemplate, Quote, SystemUser } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -172,6 +172,8 @@ function ContrattiContent() {
   const [creatorFilter, setCreatorFilter] = useState("all");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
   const [processingStatusFilter, setProcessingStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -382,6 +384,7 @@ function ContrattiContent() {
       const matchesClient = !clientFilter || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
       const matchesCreator = creatorFilter === "all" || j.createdBy === creatorFilter;
       const matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
+      
       let matchesProcessing = true;
       if (processingStatusFilter !== 'all') {
         const totalChecks = (j.globalChecklist?.length || 0) + (j.items?.flatMap(it => it.operationalChecklist || []).length || 0);
@@ -392,9 +395,22 @@ function ContrattiContent() {
         else if (processingStatusFilter === 'in_progress') matchesProcessing = progress >= 1 && progress < 100;
         else if (processingStatusFilter === 'not_assigned') matchesProcessing = (!j.globalAssignedToIds || j.globalAssignedToIds.length === 0);
       }
-      return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesProcessing;
+
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        try {
+          const jDate = parseISO(j.startDate);
+          const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
+          const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
+          matchesDate = isWithinInterval(jDate, { start, end });
+        } catch (e) {
+          matchesDate = true;
+        }
+      }
+
+      return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesProcessing && matchesDate;
     }).sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
-  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading, dateFrom, dateTo]);
 
   const suspendedContractsList = useMemo(() => {
     if (!isMounted) return [];
@@ -935,11 +951,73 @@ function ContrattiContent() {
         )}
 
         <Card className="p-6 shadow-sm border-none bg-white">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
-            <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Lavorazione</Label><Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="in_progress">In Corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem><SelectItem value="not_assigned">Da Prendere in Carico</SelectItem></SelectContent></Select></div>
-            <Button variant="ghost" size="sm" className="text-[10px] font-black uppercase gap-2 h-9" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setProcessingStatusFilter("all"); }}><X className="h-3 w-3" /> Reset Filtri</Button>
+          <div className="space-y-6">
+            {/* Prima riga: protocollo, cliente */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocollo</Label>
+                <Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente (Ragione Sociale)</Label>
+                <Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" />
+              </div>
+            </div>
+
+            {/* Seconda riga: filtro lavorazione e filtro incassi */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Lavorazione</Label>
+                <Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}>
+                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli stati</SelectItem>
+                    <SelectItem value="in_progress">In Corso</SelectItem>
+                    <SelectItem value="completed">Eseguito</SelectItem>
+                    <SelectItem value="suspended">Sospeso</SelectItem>
+                    <SelectItem value="not_assigned">Da Prendere in Carico</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Incassi</Label>
+                <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli stati</SelectItem>
+                    <SelectItem value="saldato">Saldato</SelectItem>
+                    <SelectItem value="parziale">Parziale</SelectItem>
+                    <SelectItem value="da_incassare">Da Incassare</SelectItem>
+                    <SelectItem value="insoluto">Insoluto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Terza riga: consulente emittente e periodo date */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Consulente Emittente</Label>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    {users.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Periodo Dal</Label>
+                <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Al</Label>
+                <div className="flex gap-2">
+                  <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl flex-1" />
+                  <Button variant="ghost" size="sm" className="text-[10px] font-black uppercase gap-2 h-10" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setProcessingStatusFilter("all"); setDateFrom(""); setDateTo(""); }}><X className="h-3 w-3" /> Reset Filtri</Button>
+                </div>
+              </div>
+            </div>
           </div>
         </Card>
 
@@ -954,7 +1032,7 @@ function ContrattiContent() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-black uppercase text-[10px] pl-6 w-[120px]">Stipula</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] pl-6 w-[120px]">Data</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">ID Pratica</TableHead>
                     <TableHead className="uppercase text-[10px]">Committente</TableHead>
                     <TableHead className="uppercase text-[10px]">Consulente</TableHead>
@@ -969,7 +1047,12 @@ function ContrattiContent() {
                     const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
                     const isSuspended = job.items?.some(i => i.status === 'suspended');
                     const client = allClients.find(c => c.id === job.clientId);
-                    const consultant = users.find(u => u.id === job.createdBy);
+                    
+                    const assignedConsultant = users.find(u => 
+                      (client?.assignedUserIds || []).includes(u.id) && 
+                      (u.role === 'consulente' || u.role === 'capo area')
+                    );
+
                     const isSaldato = job.paymentStatus === 'saldato';
                     const isCompletato = progress === 100;
 
@@ -983,7 +1066,7 @@ function ContrattiContent() {
                           </div>
                         </TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
-                        <TableCell><span className="text-[10px] font-black uppercase text-slate-600">{consultant?.name || 'N/D'}</span></TableCell>
+                        <TableCell><span className="text-[10px] font-black uppercase text-slate-600">{assignedConsultant?.name || 'N/D'}</span></TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-1">
                             <span className="font-black text-xs text-slate-800">€{calculateTotalLordoForContract(job).toLocaleString('it-IT')}</span>
@@ -1105,7 +1188,7 @@ function ContrattiContent() {
                               <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
                             </RadioGroup>
                             {newContractData.adjustmentType !== 'none' && (
-                              <div className="space-y-3">
+                              <div className="space-y-3 animate-in slide-in-from-top-2">
                                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
                                 <Input type="number" value={newContractData.adjustmentPercentage||0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
                               </div>
@@ -1226,7 +1309,7 @@ function ContrattiContent() {
                             </div>
                           </Alert>
                         )}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div className="grid grid-cols-2 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Stipula</p><p className="font-bold text-xs">{selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div><div className="space-y-1"><p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p><p className="font-black text-xs text-primary">{selectedViewContract.technicalDeadline || 'N/D'}</p></div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4><Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button></div><div className="space-y-4"><div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4><div><p className="font-black text-lg text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase mt-1">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4><div className="grid grid-cols-1 gap-4"><div className="grid grid-cols-2 gap-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div><div className="space-y-1"><p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p><p className="font-black text-xs text-primary">{selectedViewContract.technicalDeadline || 'N/D'}</p></div></div><div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract.createdBy)?.name}</p></div></div></Card></div><div className="grid grid-cols-1 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div className="flex items-center justify-between border-b pb-2"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note e Comunicazioni Ufficio</h4><Button variant="outline" size="sm" className="h-7 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5 gap-2" onClick={() => setIsIntegrationModalOpen(true)}><Plus className="h-3 w-3" /> Integra Pratica</Button></div><div className="space-y-4"><div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">{selectedViewContract?.officeNotes || "Nessuna nota originale acquisita."}</div>{selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
                         <div className="space-y-3 pt-2">
                           <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><RefreshCw className="h-3 w-3" /> Storico Integrazioni</p>
                           {selectedViewContract.integrations.map((int: IntegrationEntry) => (
