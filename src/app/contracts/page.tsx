@@ -1102,6 +1102,34 @@ function ContrattiContent() {
                             {(isAdminOrOffice || (job.status === 'draft' && job.createdBy === currentUserProfile?.id)) && (
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }}><Pencil className="h-4 w-4" /></Button>
                             )}
+                            {isAdminOrOffice && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina Pratica">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Sei sicuro di voler eliminare definitivamente la pratica <strong>{job.id}</strong>? 
+                                      Questa azione rimuoverà tutti i dati associati e non può essere annullata.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction 
+                                      onClick={() => { deleteJob(job.id); toast({ title: "Contratto Eliminato" }); }} 
+                                      className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8"
+                                    >
+                                      Elimina Definitivamente
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1165,7 +1193,9 @@ function ContrattiContent() {
                     <div className="flex-1 flex overflow-hidden">
                       <div className="w-72 border-r p-6 space-y-4 shrink-0">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie</Label>
-                        <ScrollArea className="h-full"><div className="space-y-1 pr-4"><Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory('all')}>Tutte le categorie</Button>{categories.map(cat => (<Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory(cat.name)}>{cat.name}</Button>))}</div></ScrollArea>
+                        <ScrollArea className="h-full"><div className="space-y-1 pr-4"><Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory('all')}>Tutte le categorie</Button>{categories.map(cat => (
+                          <Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={() => setSelectedWizardCategory(cat.name)}>{cat.name}</Button>
+                        ))}</div></ScrollArea>
                       </div>
                       <ScrollArea className="flex-1 p-8 bg-slate-50/30">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
@@ -1195,7 +1225,10 @@ function ContrattiContent() {
                           <div className="flex items-center gap-8 shrink-0">
                             <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty || 1} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setNewContractData({...newContractData, items:next});}} /></div>
                             <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price || 0} onChange={e=>{const next=[...(newContractData.items||[])]; next[idx].price=parseFloat(e.target.value)||0; setNewContractData({...newContractData, items:next});}} /></div>
-                            <div className="flex gap-1"><Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>{const n=[...(newContractData.items||[])]; const dupe=JSON.parse(JSON.stringify(n[idx])); n.splice(idx+1,0,dupe); setNewContractData({...newContractData, items:n});}}><Copy className="h-5 w-5" /></Button><Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button></div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={()=>{const n=[...(newContractData.items||[])]; const dupe=JSON.parse(JSON.stringify(n[idx])); n.splice(idx+1,0,dupe); setNewContractData({...newContractData, items:n});}}><Copy className="h-5 w-5" /></Button>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={()=>setNewContractData({...newContractData, items:newContractData.items?.filter((_,i)=>i!==idx)})}><Trash2 className="h-5 w-5" /></Button>
+                            </div>
                           </div>
                         </div>
                         {isFormazione && (
@@ -1263,19 +1296,13 @@ function ContrattiContent() {
                         </Card>
                         <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center">
                           <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p>
-                          <div className="space-y-8">
+                          <div className="space-y-6">
                             <div className="flex justify-between items-end border-b border-white/20 pb-4">
-                              <div>
-                                <p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p>
-                                <p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p>
-                              </div>
-                              <div className="text-right">
-                                <p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p>
-                                <p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p>
-                              </div>
+                              <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
+                              <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
                             </div>
-                            <div className="flex justify-between items-center py-4 border-b border-white/20">
-                              <p className="text-xs font-black uppercase">Totale Lordo</p>
+                            <div className="flex justify-between items-center pt-2">
+                              <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
                               <p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p>
                             </div>
                           </div>
@@ -1565,7 +1592,7 @@ function ContrattiContent() {
               if (!targetTemplateContractId || targetTemplateItemIdx === null) return; 
               const job = allJobs.find(j => j.id === targetTemplateContractId); 
               if (!job) return; 
-              const newItems = tpl.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)); 
+              const newItems = tpl.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) 
               if (targetTemplateItemIdx === 'global') updateJob(targetTemplateContractId, { globalChecklist: [...(job.globalChecklist || []), ...newItems] }); 
               else { const nextItems = JSON.parse(JSON.stringify(job.items)); nextItems[targetTemplateItemIdx].operationalChecklist = [...(nextItems[targetTemplateItemIdx].operationalChecklist || []), ...newItems]; updateJob(targetTemplateContractId, { items: nextItems }); } 
               setIsTemplateModalOpen(false); setTargetTemplateItemIdx(null); setTargetTemplateContractId(null); toast({ title: "Checklist Importata" }); 
