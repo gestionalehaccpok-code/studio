@@ -72,7 +72,8 @@ import {
   PauseCircle,
   PlayCircle,
   AlertCircle,
-  Flame
+  Flame,
+  ArrowRightLeft
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -155,7 +156,6 @@ function ContrattiContent() {
   const { users, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices, categories, checklistTemplates, mailSettings, companySettings } = useServices();
   const { addNotification } = useNotifications();
-  const { user: authUser } = useStorage();
   const { user: firebaseUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -1010,7 +1010,7 @@ function ContrattiContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Consulente Emittente</Label>
-                <Select value={filterConsultant} onValueChange={setFilterConsultant}>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
                   <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti i consulenti</SelectItem>
