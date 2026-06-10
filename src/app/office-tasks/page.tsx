@@ -1645,7 +1645,7 @@ export default function OfficeTasksPage() {
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
                             <div className="space-y-1">
-                              <p className="text-lg font-black text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p>
+                              <p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p>
                               <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
                               <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p>
                               <p className="text-[10px] font-medium text-slate-600">Email: {selectedViewClient?.email}</p>
@@ -1674,9 +1674,10 @@ export default function OfficeTasksPage() {
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
                                   <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Costo</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Sconto (%)</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
@@ -1695,9 +1696,10 @@ export default function OfficeTasksPage() {
                                       <TableCell className="py-4">
                                         <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                       </TableCell>
-                                      <TableCell className="text-center font-bold text-xs">{item.taxRate ?? 22}%</TableCell>
+                                      <TableCell className="text-center font-bold text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
-                                      <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-center font-bold text-xs">{item.taxRate ?? 22}%</TableCell>
+                                      <TableCell className="text-center font-bold text-xs">{adjType === 'discount' ? adjPerc : 0}%</TableCell>
                                       <TableCell className="text-right font-black text-primary text-xs pr-6">€{rigaTaxable.toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
@@ -1723,6 +1725,22 @@ export default function OfficeTasksPage() {
                           <div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                               <span>Imponibile Lordo</span>
+                              <span>€{(() => {
+                                const base = (selectedViewContract?.items || []).reduce((acc, it) => acc + (it.price * ((it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1))), 0);
+                                return base.toLocaleString('it-IT');
+                              })()}</span>
+                            </div>
+                            {selectedViewContract?.adjustmentType && selectedViewContract.adjustmentType !== 'none' && (
+                              <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                                <span>{selectedViewContract.adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({selectedViewContract.adjustmentPercentage}%)</span>
+                                <span>{selectedViewContract.adjustmentType === 'discount' ? '-' : '+'} €{(() => {
+                                  const base = (selectedViewContract?.items || []).reduce((acc, it) => acc + (it.price * ((it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1))), 0);
+                                  return (base * (selectedViewContract.adjustmentPercentage || 0) / 100).toLocaleString('it-IT');
+                                })()}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between text-[10px] font-bold text-slate-700 uppercase tracking-widest border-t pt-1 mt-1">
+                              <span>Totale Imponibile</span>
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
@@ -1798,76 +1816,6 @@ export default function OfficeTasksPage() {
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-black">Annulla</Button>
               <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">Invia Segnalazione</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><Settings2 className="h-8 w-8 text-primary" /> Gestione Workflow</DialogTitle>
-            </DialogHeader>
-            <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label className="text-[10px] font-black uppercase text-slate-400">Colonne Attive</Label>
-                  <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => handleColumnAction('add')}><Plus className="h-3 w-3 mr-1" /> Aggiungi</Button>
-                </div>
-                <div className="space-y-2">
-                  {kanbanColumns.map((col, idx) => (
-                    <div key={col.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border group transition-all">
-                      <GripVertical className="h-4 w-4 text-slate-300" />
-                      <Input 
-                        value={col.title} 
-                        onChange={e => handleColumnAction('edit', { ...col, title: e.target.value })}
-                        className="h-8 text-xs font-bold uppercase bg-white border-none shadow-sm flex-1"
-                      />
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleColumnAction('moveUp', col)} disabled={idx === 0}><ChevronUp className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleColumnAction('moveDown', col)} disabled={idx === kanbanColumns.length - 1}><ChevronDown className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleColumnAction('delete', col)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button onClick={() => setIsColumnModalOpen(false)} className="font-black px-10 h-11">Chiudi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3">
-                <ListTodo className="h-8 w-8 text-primary" /> Seleziona Template
-              </DialogTitle>
-              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
-            </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">
-              {checklistTemplates.map(tpl => (
-                <Card 
-                  key={tpl.id} 
-                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
-                  onClick={() => handleImportChecklistTemplate(tpl)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
-                    </div>
-                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                  </div>
-                </Card>
-              ))}
-              {checklistTemplates.length === 0 && (
-                <div className="text-center py-10 opacity-30 italic">Nessun template checklist configurato.</div>
-              )}
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
