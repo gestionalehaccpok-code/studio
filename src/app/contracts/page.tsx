@@ -352,9 +352,9 @@ function ContrattiContent() {
   }, [selectedViewContract]);
 
   const financialSummary = useMemo(() => {
-    const items = formData.items || [];
-    const adjType = formData.adjustmentType || 'none';
-    const adjPerc = formData.adjustmentPercentage || 0;
+    const items = newContractData.items || [];
+    const adjType = newContractData.adjustmentType || 'none';
+    const adjPerc = newContractData.adjustmentPercentage || 0;
     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
     let totalTaxable = 0;
     let totalVat = 0;
@@ -1101,7 +1101,7 @@ function ContrattiContent() {
     const selected = proposedDeadlines.filter(p => selectedProposedIds.includes(p.uniqueId));
     const mappedItems = selected.map(p => {
       const srv = catalogServices.find(s => s.id === p.serviceId);
-      const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+      const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem)) : [];
       return {
         serviceId: p.serviceId,
         name: p.name,
@@ -1707,6 +1707,33 @@ function ContrattiContent() {
               <Button onClick={handleAddProposedDeadlines} disabled={selectedProposedIds.length === 0} className="font-black px-10 h-12 rounded-xl bg-primary text-white shadow-lg shadow-primary/20 gap-2 hover:scale-105 transition-transform">
                 <Zap className="h-4 w-4" /> Includi Selezionate ({selectedProposedIds.length})
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Sospensione Riga */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><PauseCircle className="h-8 w-8" /></div>
+                <DialogTitle className="text-2xl font-black uppercase">Segnala Sospensione</DialogTitle>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione del Blocco Tecnico *</Label>
+                <Textarea 
+                  placeholder="Descrivi dettagliatamente il motivo per cui la lavorazione non può procedere..." 
+                  className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" 
+                  value={suspensionData} 
+                  onChange={e => setSuspensionReason(e.target.value)} 
+                />
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-xl h-12 px-8" onClick={() => setIsSuspensionModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-orange-600 hover:bg-orange-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">Conferma Sospensione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
