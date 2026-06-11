@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -799,10 +800,12 @@ export default function ScadenzarioPage() {
     let nextItems = JSON.parse(JSON.stringify(job.items));
     const itemIdx = selectedManageItem.itemIndex;
     const currentItem = nextItems[itemIdx];
+    
+    // Riferimenti originali per la logica di sincronizzazione
+    const oldPoint = currentItem.suggestedPoint || "";
+    const oldDeadline = currentItem.plannedDeadline || "";
     const traineeId = currentItem.trainees?.[0]?.id;
     const serviceId = currentItem.serviceId;
-    const currentDeadlineStr = currentItem.plannedDeadline;
-    const currentPoint = currentItem.suggestedPoint || "";
 
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) return;
@@ -812,8 +815,8 @@ export default function ScadenzarioPage() {
         if (idx === itemIdx) return true;
         const isSameService = it.serviceId === serviceId;
         const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId);
-        const isSamePoint = (it.suggestedPoint || "") === currentPoint;
-        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isSamePoint = (it.suggestedPoint || "") === oldPoint;
+        const isFuture = it.plannedDeadline > oldDeadline;
         const isPending = it.status === 'pending';
         return !(isSameService && isSameTrainee && isSamePoint && isFuture && isPending);
       });
@@ -825,10 +828,10 @@ export default function ScadenzarioPage() {
     currentItem.suggestedPoint = editSuggestedPoint;
     currentItem.duration = parseInt(editDuration) || 12;
 
-    // Logica Ricorsiva: attiva solo se lo stato viene settato a 'completed' e syncFuture è attivo
+    // Logica Ricorsiva: genera il PROSSIMO movimento quando uno viene marcato 'completed'
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed' && syncFuture) {
       const duration = parseInt(editDuration) || 12;
-      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+      const nextDate = addMonths(parseISO(oldDeadline), duration);
       
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
@@ -838,7 +841,7 @@ export default function ScadenzarioPage() {
             it.status === 'pending' && 
             it.serviceId === serviceId && 
             ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)) &&
-            (it.suggestedPoint || "") === currentPoint
+            (it.suggestedPoint || "") === oldPoint
           );
         });
 
@@ -860,17 +863,27 @@ export default function ScadenzarioPage() {
     if (isAdminOrOffice) {
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
-      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
+      
+      // CASCADE UPDATE: sincronizza le date delle catene future PENDENTI solo se riprogrammiamo un item ancora PENDING
+      // Se marcato COMPLETED, non deve spostare i peer (bug risolto: i peer non spariscono più)
+      if (syncFuture && job.status === 'scheduled' && newStatus === 'pending') {
         const duration = parseInt(editDuration) || 12;
         const newBaseDate = parseISO(editDeadline);
         let occurrenceCount = 1;
         for (let i = 0; i < nextItems.length; i++) {
-          if (i <= itemIdx) continue;
-          if (nextItems[i].serviceId === currentItem.serviceId && 
+          if (i === itemIdx) continue;
+          if (nextItems[i].serviceId === serviceId && 
              (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && 
              nextItems[i].status === 'pending' &&
-             (nextItems[i].suggestedPoint || "") === currentPoint) {
-            nextItems[i] = { ...nextItems[i], plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), suggestedPoint: editSuggestedPoint, duration: duration };
+             (nextItems[i].suggestedPoint || "") === oldPoint &&
+             nextItems[i].plannedDeadline > oldDeadline) {
+            
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint, 
+              duration: duration 
+            };
             occurrenceCount++;
           }
         }
