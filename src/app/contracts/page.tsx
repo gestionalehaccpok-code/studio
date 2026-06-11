@@ -74,7 +74,9 @@ import {
   AlertCircle,
   Flame,
   ArrowRightLeft,
-  Calendar
+  Calendar,
+  Zap,
+  MapPin
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -96,7 +98,7 @@ import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, addMonths, startOfDay, endOfDay, isValid, isPast, isWithinInterval, differenceInDays } from "date-fns";
+import { format, parseISO, addMonths, startOfDay, endOfDay, isValid, isPast, isWithinInterval, differenceInDays, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, IntegrationEntry, ResolutionEntry, ChecklistTemplate, Quote, SystemUser } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -216,6 +218,10 @@ function ContrattiContent() {
 
   const [isOverdueWarningOpen, setIsOverdueWarningOpen] = useState(false);
   const [overdueContractsForWarning, setOverdueContractsForWarning] = useState<any[]>([]);
+
+  const [isProposedDeadlinesModalOpen, setIsProposedDeadlinesModalOpen] = useState(false);
+  const [proposedDeadlines, setProposedDeadlines] = useState<any[]>([]);
+  const [selectedProposedIds, setSelectedProposedIds] = useState<string[]>([]);
 
   const [wizardStep, setStep] = useState(1);
   const [clientType, setClientCreationMode] = useState<"existing" | "manual" | "quote">("existing");
@@ -346,9 +352,9 @@ function ContrattiContent() {
   }, [selectedViewContract]);
 
   const financialSummary = useMemo(() => {
-    const items = newContractData.items || [];
-    const adjType = newContractData.adjustmentType || 'none';
-    const adjPerc = newContractData.adjustmentPercentage || 0;
+    const items = formData.items || [];
+    const adjType = formData.adjustmentType || 'none';
+    const adjPerc = formData.adjustmentPercentage || 0;
     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
     let totalTaxable = 0;
     let totalVat = 0;
@@ -585,8 +591,42 @@ function ContrattiContent() {
     }
 
     if (status === 'active') {
+      const client = allClients.find(c => c.id === targetClientId);
+      addNotification({ 
+        title: "Nuovo Contratto Acquisito", 
+        message: `Nuova pratica ${finalContract.id} per ${client?.name || 'N/D'}.`, 
+        type: 'system', 
+        metadata: { contractId: finalContract.id, clientName: client?.name } 
+      });
+      
       setLastAcquiredContractId(uniqueId);
       setIsPostAcquisitionModalOpen(true);
+
+      // Aggiornamento scadenze originali a "in lavorazione"
+      const itemsWithSource = finalContract.items?.filter(it => it.sourceUniqueId);
+      if (itemsWithSource && itemsWithSource.length > 0) {
+        const updatesByJob: Record<string, number[]> = {};
+        itemsWithSource.forEach(it => {
+          const parts = it.sourceUniqueId!.split('-');
+          const jobId = parts.slice(0, -1).join('-');
+          const idx = parseInt(parts[parts.length - 1]);
+          if (!updatesByJob[jobId]) updatesByJob[jobId] = [];
+          updatesByJob[jobId].push(idx);
+        });
+
+        Object.entries(updatesByJob).forEach(([jobId, indices]) => {
+          const originalJob = allJobs.find(j => j.id === jobId);
+          if (originalJob && originalJob.items) {
+            const nextItems = [...originalJob.items];
+            indices.forEach(idx => {
+              if (nextItems[idx]) {
+                nextItems[idx] = { ...nextItems[idx], status: 'in_progress' };
+              }
+            });
+            updateJob(jobId, { items: nextItems });
+          }
+        });
+      }
     }
 
     setIsNewJobOpen(false); 
@@ -701,7 +741,7 @@ function ContrattiContent() {
     setStep(1); setEditingJobId(null); setClientSearch(""); setQuoteSearch(""); setClientCreationMode("existing");
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(new Date(), 'yyyy-MM-dd') });
-    setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
+    setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp(""); setProposedDeadlines([]); setSelectedProposedIds([]);
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
@@ -1005,7 +1045,7 @@ function ContrattiContent() {
   }
 
   const handleSelectExistingClient = (clientId: string) => {
-    setNewContractData({...newContractData, clientId: clientId});
+    setNewContractData(prev => ({...prev, clientId: clientId}));
     
     // Controllo Insoluti
     const clientJobs = allJobs.filter(j => j.clientId === clientId && (j.status === 'active' || j.status === 'archived'));
@@ -1026,6 +1066,61 @@ function ContrattiContent() {
       setOverdueContractsForWarning(overdue);
       setIsOverdueWarningOpen(true);
     }
+
+    // Controllo Scadenze Proposte (Mese precedente + Corrente + Prossimi due)
+    const rangeStart = startOfMonth(subMonths(now, 1));
+    const rangeEnd = endOfMonth(addMonths(now, 2));
+    
+    const proposed: any[] = [];
+    allJobs.filter(j => j.clientId === clientId && j.status === 'scheduled').forEach(job => {
+      job.items?.forEach((item, index) => {
+        if (item.status === 'pending' && item.plannedDeadline) {
+          try {
+            const d = parseISO(item.plannedDeadline);
+            if (isWithinInterval(d, { start: rangeStart, end: rangeEnd })) {
+              proposed.push({
+                ...item,
+                jobId: job.id,
+                itemIndex: index,
+                uniqueId: `${job.id}-${index}`
+              });
+            }
+          } catch(e) {}
+        }
+      });
+    });
+
+    if (proposed.length > 0) {
+      setProposedDeadlines(proposed);
+      setSelectedProposedIds(proposed.map(p => p.uniqueId)); // Default tutti selezionati
+      setIsProposedDeadlinesModalOpen(true);
+    }
+  };
+
+  const handleAddProposedDeadlines = () => {
+    const selected = proposedDeadlines.filter(p => selectedProposedIds.includes(p.uniqueId));
+    const mappedItems = selected.map(p => {
+      const srv = catalogServices.find(s => s.id === p.serviceId);
+      const checklist = srv?.defaultChecklistId ? checklistTemplates.find(t => t.id === srv.defaultChecklistId)?.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) : [];
+      return {
+        serviceId: p.serviceId,
+        name: p.name,
+        qty: 1,
+        price: p.price || 0,
+        taxRate: 22,
+        status: 'pending' as const,
+        operationalChecklist: checklist,
+        sourceUniqueId: p.uniqueId
+      };
+    });
+
+    setNewContractData(prev => ({
+      ...prev,
+      items: [...(prev.items || []), ...mappedItems]
+    }));
+    
+    setIsProposedDeadlinesModalOpen(false);
+    toast({ title: "Scadenze aggiunte", description: `${selected.length} servizi inseriti nel contratto.` });
   };
 
   if (!isMounted) return null;
@@ -1303,7 +1398,7 @@ function ContrattiContent() {
                             <Button size="sm" className="w-full font-black uppercase text-[10px] h-10 rounded-xl" onClick={()=>handleAddOrUpdateTrainee(idx)}>{editingTraineeId?.itemIdx===idx ? "Salva Modifica" : "Aggiungi Partecipante"}</Button>
                           </div>
                           {item.trainees && item.trainees.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">{item.trainees.map((t, tIdx) => (
-                            <div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t transition-all"><div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setWizardContractData({...newContractData, items:n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>
+                            <div key={tIdx} className="p-3 bg-white rounded-xl border flex items-center justify-between group/t transition-all"><div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[8px] font-bold text-slate-400 uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p></div><div className="flex gap-1 opacity-0 group-hover/t:opacity-100"><Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={()=>{setTraineeForm({...t}); setEditingTraineeId({itemIdx:idx, traineeId:t.id!});}}><Edit2 className="h-3 w-3" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={()=>{const n=[...(newContractData.items||[])]; n[idx].trainees=n[idx].trainees?.filter((_,ti)=>ti!==tIdx); n[idx].qty=n[idx].trainees?.length||0; setNewContractData({...newContractData, items:n});}}><Trash2 className="h-3.5 w-3.5" /></Button></div></div>
                           ))}</div>)}
                         </div>
                       )}
@@ -1314,7 +1409,7 @@ function ContrattiContent() {
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-12"><h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati</h3><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6"><div className="space-y-3"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label><Textarea placeholder="Istruzioni operative..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium" value={newContractData.officeNotes || ""} onChange={e=>setNewContractData({...newContractData, officeNotes:e.target.value})} /></div><Separator /><div className="space-y-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label><Button variant="outline" size="sm" className="rounded-xl font-bold gap-2 border-primary text-primary" onClick={() => wizardAttachmentInputRef.current?.click()} disabled={isUploadingIntegration}>{isUploadingIntegration ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Carica File</Button><input type="file" className="hidden" ref={wizardAttachmentInputRef} onChange={async (e) => { const file = e.target.files?.[0]; if(!file) return; setIsUploadingIntegration(true); try { const path = `attachments/wizard/${Date.now()}_${file.name}`; const url = await uploadFileToStorage(storage, file, path); setNewContractData(prev => ({ ...prev, attachments: [...(prev.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }] })); toast({ title: "Allegato caricato" }); } catch(err){toast({title:"Errore caricamento", variant:"destructive"});} finally {setIsUploadingIntegration(false);}}} /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-3">{newContractData.attachments?.map((file, i) => (<div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group"><div className="flex items-center gap-3"><div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div></div><Button variant="ghost" size="icon" className="h-4 w-4 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setNewContractData({...newContractData, attachments:newContractData.attachments?.filter((_,idx)=>idx!==i)})}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div></Card></div></ScrollArea>
               )}
               {wizardStep === 5 && (
-                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-10"><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8"><div className="space-y-6"><RadioGroup value={newContractData.adjustmentType || 'none'} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType:v})} className="grid grid-cols-3 gap-4"><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractType, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div></RadioGroup>{newContractData.adjustmentType!=='none' && (<div className="space-y-3 animate-in slide-in-from-top-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label><Input type="number" value={newContractData.adjustmentPercentage||0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}<Separator /><div className="space-y-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment||0} onChange={e=>setNewContractData({...newContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={newContractData.paymentMethod||"bonifico"} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem></SelectContent></Select></div></div></div></Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p><div className="space-y-6"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center pt-2"><p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p></div></div></div></div></div></ScrollArea>
+                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-10"><Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8"><div className="space-y-6"><RadioGroup value={newContractData.adjustmentType || 'none'} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType:v})} className="grid grid-cols-3 gap-4"><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div></RadioGroup>{newContractData.adjustmentType!=='none' && (<div className="space-y-3 animate-in slide-in-from-top-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label><Input type="number" value={newContractData.adjustmentPercentage||0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" /></div>)}<Separator /><div className="space-y-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment||0} onChange={e=>setNewContractData({...newContractData, initialPayment:parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label><Select value={newContractData.paymentMethod||"bonifico"} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl font-bold bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem></SelectContent></Select></div></div></div></Card><div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center"><p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p><div className="space-y-6"><div className="flex justify-between items-end border-b border-white/20 pb-4"><div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div></div><div className="flex justify-between items-center pt-2"><p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p><p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p></div></div></div></div></div></ScrollArea>
               )}
               {wizardStep === 6 && (
                 <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none"><Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>{signatureMethod === 'grafica' ? (<div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner relative"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} onTouchMove={draw} className="w-full h-full cursor-crosshair touch-none" />{!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}</div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>) : (<div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
@@ -1548,6 +1643,69 @@ function ContrattiContent() {
             <DialogFooter className="p-8 border-t bg-slate-50/50">
               <Button className="w-full h-12 rounded-xl font-black uppercase text-xs bg-slate-800 hover:bg-slate-900 shadow-lg" onClick={() => setIsOverdueWarningOpen(false)}>
                 Ho Preso Visione
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Proposta Scadenze Pendenti */}
+        <Dialog open={isProposedDeadlinesModalOpen} onOpenChange={setIsProposedDeadlinesModalOpen}>
+          <DialogContent className="sm:max-w-[650px] max-h-[85vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-primary/5 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg animate-pulse">
+                  <Sparkles className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">AI Assistant: Scadenze Rilevate</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1 tracking-widest">Periodo: {format(startOfMonth(subMonths(new Date(), 1)), 'MMMM')} — {format(addMonths(new Date(), 2), 'MMMM')}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white flex-1 overflow-hidden flex flex-col">
+              <Alert className="bg-blue-50 border-blue-100 rounded-2xl shrink-0">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-xs font-medium text-blue-800 leading-relaxed">
+                  Abbiamo trovato <strong>{proposedDeadlines.length} prestazioni in attesa</strong> nello scadenzario for questo cliente nel periodo selezionato. Desideri includerle in questo contratto?
+                </AlertDescription>
+              </Alert>
+              <ScrollArea className="flex-1 pr-4">
+                <div className="grid gap-3 pb-2">
+                  {proposedDeadlines.map((p) => (
+                    <div 
+                      key={p.uniqueId} 
+                      className={cn(
+                        "flex items-center gap-4 p-4 rounded-2xl border transition-all cursor-pointer group",
+                        selectedProposedIds.includes(p.uniqueId) ? "border-primary bg-primary/5 shadow-sm" : "border-slate-100 hover:bg-slate-50"
+                      )}
+                      onClick={() => setSelectedProposedIds(prev => prev.includes(p.uniqueId) ? prev.filter(id => id !== p.uniqueId) : [...prev, p.uniqueId])}
+                    >
+                      <Checkbox checked={selectedProposedIds.includes(p.uniqueId)} onCheckedChange={() => {}} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="font-black text-xs uppercase text-slate-800 truncate">{p.name}</p>
+                          <span className="text-[10px] font-black text-primary px-2 py-0.5 bg-white rounded-lg border border-primary/10">€{p.price?.toLocaleString('it-IT')}</span>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1.5">
+                          <span className="text-[9px] font-black text-slate-400 uppercase flex items-center gap-1">
+                            <Calendar className="h-2.5 w-2.5 opacity-50" /> Scadenza: {format(parseISO(p.plannedDeadline), 'dd/MM/yyyy')}
+                          </span>
+                          {p.suggestedPoint && (
+                            <span className="text-[9px] font-black text-blue-600 uppercase flex items-center gap-1">
+                              <MapPin className="h-2.5 w-2.5 opacity-50" /> Punto: {p.suggestedPoint}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" onClick={() => setIsProposedDeadlinesModalOpen(false)} className="font-bold">Salta</Button>
+              <Button onClick={handleAddProposedDeadlines} disabled={selectedProposedIds.length === 0} className="font-black px-10 h-12 rounded-xl bg-primary text-white shadow-lg shadow-primary/20 gap-2 hover:scale-105 transition-transform">
+                <Zap className="h-4 w-4" /> Includi Selezionate ({selectedProposedIds.length})
               </Button>
             </DialogFooter>
           </DialogContent>

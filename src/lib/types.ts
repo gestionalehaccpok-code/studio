@@ -206,6 +206,7 @@ export interface ContractLineItem {
   operationalChecklist?: OperationalChecklistItem[];
   analysisId?: string;
   analysisName?: string;
+  sourceUniqueId?: string;
 }
 
 export interface TaxDocument {
