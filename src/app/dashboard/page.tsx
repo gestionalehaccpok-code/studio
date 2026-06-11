@@ -498,7 +498,7 @@ export default function DashboardPage() {
         // Calcolo residui e insoluti per il grafico mensile in modo analitico
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
         const collected = initial + extraPayments + paidInstallments;
         const residual = Math.max(0, totalLordo - collected);
 
@@ -571,8 +571,14 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard {currentUserProfile?.role || 'Utente'}</h1><p className="text-muted-foreground font-medium">Monitoraggio flussi e andamento commerciale.</p></div>
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
-            <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Periodo Dal</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Periodo Dal</Label>
+              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label>
+              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
+            </div>
             <Button variant="ghost" size="sm" onClick={() => { 
               const now = new Date(); 
               setStartDate(format(startOfMonth(now), 'yyyy-MM-dd')); 
@@ -636,23 +642,25 @@ export default function DashboardPage() {
               <Badge variant="outline" className="bg-white text-primary border-primary/20 font-black uppercase text-[10px] h-6">Analitica Portfolio</Badge>
             </CardHeader>
             <CardContent className="pt-10 flex justify-center items-center">
-              <div className="h-[450px] w-full max-w-5xl">
+              <div className="h-[500px] w-full max-w-5xl">
                 <ChartContainer config={chartConfig}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart 
                       data={analyticalData.topServices} 
-                      margin={{ left: 20, right: 20, top: 40, bottom: 40 }}
+                      margin={{ left: 10, right: 10, top: 40, bottom: 80 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                       <XAxis 
                         dataKey="name" 
                         axisLine={false} 
                         tickLine={false} 
-                        tick={{ fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' }} 
-                        height={60}
+                        tick={{ fontSize: 9, fontWeight: '900', textTransform: 'uppercase', fill: '#64748b' }} 
+                        height={100}
                         interval={0}
+                        angle={-45}
+                        textAnchor="end"
                       />
-                      <YAxis hide />
+                      <YAxis hide domain={[0, 'dataMax + 2']} />
                       <Tooltip 
                         cursor={{ fill: 'rgba(0,0,0,0.02)' }}
                         content={({ active, payload }) => {
@@ -669,7 +677,7 @@ export default function DashboardPage() {
                           return null;
                         }}
                       />
-                      <Bar dataKey="count" radius={[8, 8, 0, 0]} barSize={50}>
+                      <Bar dataKey="count" radius={[8, 8, 0, 0]} barSize={40}>
                         <LabelList 
                           dataKey="count" 
                           position="top" 
