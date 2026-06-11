@@ -510,6 +510,27 @@ function ContrattiContent() {
     return trainees;
   }, [newContractData.items, newContractData.clientId, targetTraineeSelectionItemIdx, allClients]);
 
+  const handleConfirmTraineeSelection = () => {
+    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
+    
+    const nextItems = [...(newContractData.items || [])];
+    const currentTrainees = [...(nextItems[targetTraineeSelectionItemIdx].trainees || [])];
+    
+    const traineesToAdd = selectedTraineesToImport.map(t => ({
+      ...t,
+      id: `T-COPY-${Date.now()}-${Math.random()}`
+    }));
+
+    nextItems[targetTraineeSelectionItemIdx].trainees = [...currentTrainees, ...traineesToAdd];
+    nextItems[targetTraineeSelectionItemIdx].qty = nextItems[targetTraineeSelectionItemIdx].trainees.length;
+    
+    setNewContractData({ ...newContractData, items: nextItems });
+    setIsTraineeSelectionModalOpen(false);
+    setTargetTraineeSelectionItemIdx(null);
+    setSelectedTraineesToImport([]);
+    toast({ title: "Partecipanti Importati" });
+  };
+
   const handleImportQuote = (quote: Quote) => {
     setNewContractData({
       ...newContractData,
@@ -564,27 +585,6 @@ function ContrattiContent() {
       return;
     }
     setStep(prev => prev + 1);
-  };
-
-  const handleConfirmTraineeSelection = () => {
-    if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
-    
-    const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = [...(nextItems[targetTraineeSelectionItemIdx].trainees || [])];
-    
-    const traineesToAdd = selectedTraineesToImport.map(t => ({
-      ...t,
-      id: `T-COPY-${Date.now()}-${Math.random()}`
-    }));
-
-    nextItems[targetTraineeSelectionItemIdx].trainees = [...currentTrainees, ...traineesToAdd];
-    nextItems[targetTraineeSelectionItemIdx].qty = nextItems[targetTraineeSelectionItemIdx].trainees.length;
-    
-    setNewContractData({ ...newContractData, items: nextItems });
-    setIsTraineeSelectionModalOpen(false);
-    setTargetTraineeSelectionItemIdx(null);
-    setSelectedTraineesToImport([]);
-    toast({ title: "Partecipanti Importati" });
   };
 
   const handleSaveContract = async (status: 'active' | 'draft') => {
@@ -1253,15 +1253,13 @@ function ContrattiContent() {
               {wizardStep === 2 && (
                 <div className="flex h-full overflow-hidden flex-col bg-white">
                   <div className="p-6 border-b space-y-4">
-                    {selectedWizardCategory !== 'all' && (
-                      <div className="flex flex-wrap gap-2 items-center mb-2 animate-in slide-in-from-top-2">
-                        <Badge variant="outline" className="text-[10px] font-black uppercase text-slate-400 border-none px-0">Sottocategorie:</Badge>
-                        <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-xl">Tutte</Button>
-                        {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
-                          <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-xl">{sub}</Button>
-                        ))}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <Badge variant="outline" className="text-[10px] font-black uppercase text-slate-400 mr-2">Sottocategorie:</Badge>
+                      <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-xl">Tutte</Button>
+                      {selectedWizardCategory !== 'all' && categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                        <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-xl">{sub}</Button>
+                      ))}
+                    </div>
                     <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div>
                   </div>
                   <div className="flex-1 flex overflow-hidden">
@@ -1619,105 +1617,160 @@ function ContrattiContent() {
                     </ScrollArea>
                   </TabsContent>
 
-                  <TabsContent value="finance" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 p-10"><div className="max-w-4xl mx-auto space-y-10"><div className="grid grid-cols-1 md:grid-cols-3 gap-6"><Card className="p-6 bg-white border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-slate-400 mb-1">Totale Contratto (Lordo)</p><p className="text-2xl font-black text-slate-800">€{paymentStats.total.toLocaleString('it-IT')}</p></Card><Card className="p-6 bg-green-50 border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-green-600 mb-1">Totale Incassato</p><p className="text-2xl font-black text-green-700">€{paymentStats.paid.toLocaleString('it-IT')}</p></Card><Card className="p-6 bg-primary/5 border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-primary mb-1">Residuo da Incassare</p><p className="text-2xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p></Card></div>{isAdminOrOffice ? (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-10"><div className="space-y-6"><h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3"><Wallet className="h-5 w-5 text-green-600" /> Storico Incassi</h4><Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4"><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label><Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Data</Label><Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" /></div></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Metodo</Label><Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
-                            <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue placeholder="Scegli..." /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="bonifico">Bonifico</SelectItem>
-                              <SelectItem value="contanti">Contanti</SelectItem>
-                              <SelectItem value="assegno">Assegno</SelectItem>
-                              <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
-                            </SelectContent>
-                          </Select></div><Button onClick={() => handleAddPaymentEntry()} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg"><PlusCircle className="h-5 w-5" /> Registra Pagamento</Button></Card><div className="space-y-3">{selectedViewContract.payments?.map(p => (<div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group"><div><p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p><p className="text-[9px] font-bold text-slate-400">{p.date}</p></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}><Trash2 className="h-4 w-4" /></Button></div>))}</div></div><div className="space-y-6"><div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-green-600" /> Piano Rateale</h4><Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600" onClick={() => handleAddInstallment()}><PlusCircle className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata</Button></div><div className="space-y-4">{selectedViewContract.installments?.map((inst, idx) => (<Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent")}><div className="flex items-center justify-between gap-4"><div className="flex items-center gap-4"><Checkbox checked={inst.paid || false} onCheckedChange={() => handleToggleInstallmentPaid(idx)} /><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label><Input value={inst.date || ""} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" /></div><div className="space-y-1"><Label className="text-[8px] font-black uppercase text-slate-400">Importo</Label><Input type="number" step="0.01" value={inst.amount || 0} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" /></div></div></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveInstallment(idx)}><Trash2 className="h-4 w-4" /></Button></div></Card>))}</div></div></div>) : (<div className="p-10 bg-white rounded-[2rem] text-center space-y-4"><Banknote className="h-12 w-12 mx-auto text-emerald-600 opacity-20" /><p className="text-base font-black uppercase text-slate-800">Sola Lettura Finanziaria</p><div className="grid grid-cols-2 gap-6 text-left shadow-inner p-6 bg-slate-50 rounded-2xl"><div><p className="text-[10px] font-black uppercase text-slate-400">Incassato</p><p className="text-xl font-black text-emerald-600">€{paymentStats.paid.toLocaleString('it-IT')}</p></div><div><p className="text-[10px] font-black uppercase text-slate-400">Residuo</p><p className="text-xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p></div></div></div>)}</div></ScrollArea></TabsContent>
+                  <TabsContent value="finance" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                    <ScrollArea className="flex-1 p-10">
+                      <div className="max-w-4xl mx-auto space-y-10">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          <Card className="p-6 bg-white border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-slate-400 mb-1">Totale Contratto (Lordo)</p><p className="text-2xl font-black text-slate-800">€{paymentStats.total.toLocaleString('it-IT')}</p></Card>
+                          <Card className="p-6 bg-green-50 border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-green-600 mb-1">Totale Incassato</p><p className="text-2xl font-black text-green-700">€{paymentStats.paid.toLocaleString('it-IT')}</p></Card>
+                          <Card className="p-6 bg-primary/5 border-none shadow-sm rounded-3xl"><p className="text-[10px] font-black uppercase text-primary mb-1">Residuo da Incassare</p><p className="text-2xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p></Card>
+                        </div>
+                        {isAdminOrOffice ? (
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                            <div className="space-y-6">
+                              <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3"><Wallet className="h-5 w-5 text-green-600" /> Storico Incassi</h4>
+                              <Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label><Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" /></div>
+                                  <div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Data</Label><Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" /></div>
+                                </div>
+                                <div className="space-y-2"><Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
+                                  <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                                    <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="bonifico">Bonifico</SelectItem>
+                                      <SelectItem value="contanti">Contanti</SelectItem>
+                                      <SelectItem value="assegno">Assegno</SelectItem>
+                                      <SelectItem value="pagamento_rateale">Pagamento Rateale</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <Button onClick={() => handleAddPaymentEntry()} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg"><PlusCircle className="h-5 w-5" /> Registra Pagamento</Button>
+                              </Card>
+                              <div className="space-y-3">{selectedViewContract.payments?.map(p => (<div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group"><div><p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p><p className="text-[9px] font-bold text-slate-400">{p.date}</p></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}><Trash2 className="h-4 w-4" /></Button></div>))}</div>
+                            </div>
+                            <div className="space-y-6">
+                              <div className="flex items-center justify-between border-b pb-3"><h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-green-600" /> Piano Rateale</h4><Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600" onClick={() => handleAddInstallment()}><PlusCircle className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata</Button></div>
+                              <div className="space-y-4">{selectedViewContract.installments?.map((inst, idx) => (<Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent")}><div className="flex items-center justify-between gap-4"><div className="flex items-center gap-4"><Checkbox checked={inst.paid || false} onCheckedChange={() => handleToggleInstallmentPaid(idx)} /><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label><Input value={inst.date || ""} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" /></div><div className="space-y-1"><Label className="text-[8px] font-black uppercase text-slate-400">Importo</Label><Input type="number" step="0.01" value={inst.amount || 0} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" /></div></div></div><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveInstallment(idx)}><Trash2 className="h-4 w-4" /></Button></div></Card>))}</div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-10 bg-white rounded-[2rem] text-center space-y-4"><Banknote className="h-12 w-12 mx-auto text-emerald-600 opacity-20" /><p className="text-base font-black uppercase text-slate-800">Sola Lettura Finanziaria</p><div className="grid grid-cols-2 gap-6 text-left shadow-inner p-6 bg-slate-50 rounded-2xl"><div><p className="text-[10px] font-black uppercase text-slate-400">Incassato</p><p className="text-xl font-black text-emerald-600">€{paymentStats.paid.toLocaleString('it-IT')}</p></div><div><p className="text-[10px] font-black uppercase text-slate-400">Residuo</p><p className="text-xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p></div></div></div>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
 
                   <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                     {isAdminOrOffice ? (
-                      <ScrollArea className="flex-1 p-10"><div className="max-w-5xl mx-auto space-y-12 pb-12"><Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden"><CardHeader className="bg-slate-50/80 border-b py-4"><div className="flex items-center gap-3"><Users className="h-5 w-5 text-blue-600" /><div><CardTitle className="text-sm font-black uppercase tracking-tight">Team Operativo</CardTitle><CardDescription className="text-[10px] font-bold uppercase">Membri incaricati</CardDescription></div></div></CardHeader><CardContent className="p-6"><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                        <div key={u.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedViewContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} onClick={() => { const current = selectedViewContract.globalAssignedToIds || []; const next = current.includes(u.id) ? current.filter(id => id !== u.id) : [...current, u.id]; updateJob(selectedViewContract.id, { globalAssignedToIds: next }); }}><Checkbox checked={(selectedViewContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => {}} /><span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span></div>
-                      ))}</div></CardContent></Card>
-                      
-                      <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b pb-3">
-                          <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Amministrativa Globale</h4>
-                          <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedViewContract!.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="flex gap-2 max-w-2xl mb-4">
-                            <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedViewContract?.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedViewContract?.id}-global`]: e.target.value })} />
-                            <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedViewContract!.id, 'global')}><Plus className="h-4 w-4" /></Button>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {selectedViewContract?.globalChecklist?.map((chk) => (
-                              <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100")}>
-                                <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedViewContract!.id, 'global', chk.id)} />
-                                <div className="flex-1 min-w-0">
-                                  <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
-                                  {chk.completed && chk.completedAt && <p className="text-[7px] font-bold text-green-600 uppercase mt-1">Eseguito il {chk.completedAt} da {chk.completedBy}</p>}
-                                </div>
-                                <div className="flex items-center gap-1 opacity-0 group-hover/chk:opacity-100 transition-opacity">
-                                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, 'global', chk.id, 'up')}><ChevronUp className="h-3.5 w-3.5" /></Button>
-                                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, 'global', chk.id, 'down')}><ChevronDown className="h-3.5 w-3.5" /></Button>
-                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, 'global', chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                </div>
+                      <ScrollArea className="flex-1 p-10">
+                        <div className="max-w-5xl mx-auto space-y-12 pb-12">
+                          <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
+                            <CardHeader className="bg-slate-50/80 border-b py-4">
+                              <div className="flex items-center gap-3"><Users className="h-5 w-5 text-blue-600" /><div><CardTitle className="text-sm font-black uppercase tracking-tight">Team Operativo</CardTitle><CardDescription className="text-[10px] font-bold uppercase">Membri incaricati</CardDescription></div></div>
+                            </CardHeader>
+                            <CardContent className="p-6">
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                                  <div key={u.id} className={cn("flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer", (selectedViewContract.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50" : "border-slate-100")} onClick={() => { const current = selectedViewContract.globalAssignedToIds || []; const next = current.includes(u.id) ? current.filter(id => id !== u.id) : [...current, u.id]; updateJob(selectedViewContract.id, { globalAssignedToIds: next }); }}><Checkbox checked={(selectedViewContract.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => {}} /><span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span></div>
+                                ))}
                               </div>
+                            </CardContent>
+                          </Card>
+                          
+                          <div className="space-y-6">
+                            <div className="flex items-center justify-between border-b pb-3">
+                              <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Amministrativa Globale</h4>
+                              <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary" onClick={() => { setTargetTemplateContractId(selectedViewContract!.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
+                            </div>
+                            <div className="space-y-3">
+                              <div className="flex gap-2 max-w-2xl mb-4">
+                                <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedViewContract?.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedViewContract?.id}-global`]: e.target.value })} />
+                                <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedViewContract!.id, 'global')}><Plus className="h-4 w-4" /></Button>
+                              </div>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {selectedViewContract?.globalChecklist?.map((chk) => (
+                                  <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100")}>
+                                    <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedViewContract!.id, 'global', chk.id)} />
+                                    <div className="flex-1 min-w-0">
+                                      <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                      {chk.completed && chk.completedAt && <p className="text-[7px] font-bold text-green-600 uppercase mt-1">Eseguito il {chk.completedAt} da {chk.completedBy}</p>}
+                                    </div>
+                                    <div className="flex items-center gap-1 opacity-0 group-hover/chk:opacity-100 transition-opacity">
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, 'global', chk.id, 'up')}><ChevronUp className="h-3.5 w-3.5" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, 'global', chk.id, 'down')}><ChevronDown className="h-3.5 w-3.5" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, 'global', chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="space-y-8">
+                            {selectedViewContract.items?.map((item, idx) => (
+                              <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-500">
+                                <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
+                                  <div className="flex items-center gap-3"><span className="text-sm font-black uppercase text-slate-800">{item.name}</span><Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0" onClick={() => { setTargetTemplateContractId(selectedViewContract.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template</Button></div>
+                                  <Select value={item.status} onValueChange={(v: any) => {
+                                    if (v === 'suspended') {
+                                      setTargetContractId(selectedViewContract!.id);
+                                      setTargetItemIdx(idx);
+                                      setIsSuspensionModalOpen(true);
+                                    } else {
+                                      const nextItems = JSON.parse(JSON.stringify(selectedViewContract!.items));
+                                      nextItems[idx].status = v;
+                                      updateJob(selectedViewContract!.id, { items: nextItems });
+                                    }
+                                  }}>
+                                    <SelectTrigger className="h-8 w-32 text-[9px] font-black uppercase rounded-lg"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="pending">In Attesa</SelectItem>
+                                      <SelectItem value="in_progress">In Corso</SelectItem>
+                                      <SelectItem value="completed">Eseguito</SelectItem>
+                                      <SelectItem value="suspended">Sospeso</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="p-8 space-y-4">
+                                  <div className="flex gap-2 max-w-xl mb-4">
+                                    <Input placeholder="Nuovo compito..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedViewContract.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedViewContract.id}-${idx}`]: e.target.value })} />
+                                    <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedViewContract.id, idx)}><PlusCircle className="h-4 w-4" /></Button>
+                                  </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {item.operationalChecklist?.map((chk) => (
+                                      <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                                        <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedViewContract.id, idx, chk.id)} />
+                                        <div className="flex-1">
+                                            <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                            {chk.completed && chk.completedAt && <p className="text-[7px] font-bold text-green-600 uppercase mt-1">Eseguito il {chk.completedAt}</p>}
+                                          </div>
+                                          <div className="flex items-center gap-1 opacity-0 group-hover/chk:opacity-100 transition-opacity">
+                                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, idx, chk.id, 'up')}><ChevronUp className="h-3.5 w-3.5" /></Button>
+                                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, idx, chk.id, 'down')}><ChevronDown className="h-3.5 w-3.5" /></Button>
+                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                          </div>
+                                        </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </Card>
                             ))}
                           </div>
+                        </div>
+                      </ScrollArea>
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center p-20 text-center space-y-4">
+                        <AlertTriangle className="h-12 w-12 text-amber-500 opacity-20" />
+                        <div>
+                          <p className="text-lg font-black uppercase text-slate-400">Area Riservata</p>
+                          <p className="text-sm text-muted-foreground font-medium">Solo per ufficio e superadmin.</p>
                         </div>
                       </div>
+                    )}
+                  </TabsContent>
 
-                      <div className="space-y-8">{selectedViewContract.items?.map((item, idx) => (
-                        <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-500">
-                        <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
-                          <div className="flex items-center gap-3"><span className="text-sm font-black uppercase text-slate-800">{item.name}</span><Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0" onClick={() => { setTargetTemplateContractId(selectedViewContract.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template</Button></div>
-                          <Select value={item.status} onValueChange={(v: any) => {
-                            if (v === 'suspended') {
-                              setTargetContractId(selectedViewContract!.id);
-                              setTargetItemIdx(idx);
-                              setIsSuspensionModalOpen(true);
-                            } else {
-                              const nextItems = JSON.parse(JSON.stringify(selectedViewContract!.items));
-                              nextItems[idx].status = v;
-                              updateJob(selectedViewContract!.id, { items: nextItems });
-                            }
-                          }}>
-                            <SelectTrigger className="h-8 w-32 text-[9px] font-black uppercase rounded-lg"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="pending">In Attesa</SelectItem>
-                              <SelectItem value="in_progress">In Corso</SelectItem>
-                              <SelectItem value="completed">Eseguito</SelectItem>
-                              <SelectItem value="suspended">Sospeso</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="p-8 space-y-4">
-                          <div className="flex gap-2 max-w-xl mb-4">
-                            <Input placeholder="Nuovo compito..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${selectedViewContract.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedViewContract.id}-${idx}`]: e.target.value })} />
-                            <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(selectedViewContract.id, idx)}><PlusCircle className="h-4 w-4" /></Button>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {item.operationalChecklist?.map((chk) => (
-                              <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                                <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedViewContract.id, idx, chk.id)} />
-                                <div className="flex-1">
-                                    <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
-                                    {chk.completed && chk.completedAt && <p className="text-[7px] font-bold text-green-600 uppercase mt-1">Eseguito il {chk.completedAt}</p>}
-                                  </div>
-                                  <div className="flex items-center gap-1 opacity-0 group-hover/chk:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, idx, chk.id, 'up')}><ChevronUp className="h-3.5 w-3.5" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMoveCheckItem(selectedViewContract!.id, idx, chk.id, 'down')}><ChevronDown className="h-3.5 w-3.5" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                  </div>
-                                </div>
-                            ))}
-                          </div>
-                        </div>
-                        </Card>))}</div></ScrollArea>
-                      ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center p-20 text-center space-y-4"><AlertTriangle className="h-12 w-12 text-amber-500 opacity-20" /><div><p className="text-lg font-black uppercase text-slate-400">Area Riservata</p><p className="text-sm text-muted-foreground font-medium">Solo per ufficio e superadmin.</p></div></div>
-                      )}
-                    </TabsContent>
-
-                    <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 w-full"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border rounded-lg"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{companySettings.logoUrl && <img src={companySettings.logoUrl} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">Sede Legale: {companySettings.legalAddress}, {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />Email: {companySettings.email} - Web: {companySettings.website}</div></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1><p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract.id}</p><p className="text-[10px] font-bold text-slate-400">Data: {selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div></div><div className="grid grid-cols-2 gap-12 mb-12"><div className="space-y-3"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><div className="space-y-1"><p className="text-lg font-black text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p><p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></div><div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3><p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract.createdBy)?.name}</p><p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p></div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><div className="border rounded-xl overflow-hidden shadow-sm"><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Costo</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Sconto (%)</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead></TableRow></TableHeader><TableBody>{selectedViewContract.items?.map((item, idx) => {
+                  <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0"><ScrollArea className="flex-1 w-full"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border rounded-lg"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{companySettings.logoUrl && <img src={companySettings.logoUrl} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">Sede Legale: {companySettings.legalAddress}, {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />Email: {companySettings.email} - Web: {companySettings.website}</div></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1><p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract.id}</p><p className="text-[10px] font-bold text-slate-400">Data: {selectedViewContract.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div></div><div className="grid grid-cols-2 gap-12 mb-12"><div className="space-y-3"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><div className="space-y-1"><p className="text-lg font-black text-slate-800 uppercase leading-tight">{selectedViewClient?.name}</p><p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p><p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p></div></div><div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3><p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract.createdBy)?.name}</p><p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p></div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><div className="border rounded-xl overflow-hidden shadow-sm"><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Costo</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">IVA</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Sconto (%)</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead></TableRow></TableHeader><TableBody>{selectedViewContract.items?.map((item, idx) => {
                     const adjType = selectedViewContract.adjustmentType || 'none';
                     const adjPerc = selectedViewContract.adjustmentPercentage || 0;
                     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
@@ -1904,7 +1957,7 @@ function ContrattiContent() {
               if (!targetTemplateContractId || targetTemplateItemIdx === null) return; 
               const job = allJobs.find(j => j.id === targetTemplateContractId); 
               if (!job) return; 
-              const newItems = tpl.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) 
+              const newItems = tpl.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem)) 
               if (targetTemplateItemIdx === 'global') updateJob(targetTemplateContractId, { globalChecklist: [...(job.globalChecklist || []), ...newItems] }); 
               else { const nextItems = JSON.parse(JSON.stringify(job.items)); nextItems[targetTemplateItemIdx].operationalChecklist = [...(nextItems[targetTemplateItemIdx].operationalChecklist || []), ...newItems]; updateJob(targetTemplateContractId, { items: nextItems }); } 
               setIsTemplateModalOpen(false); setTargetTemplateItemIdx(null); setTargetTemplateContractId(null); toast({ title: "Checklist Importata" }); 
@@ -1922,24 +1975,6 @@ function ContrattiContent() {
       </div>
     </DashboardLayout>
   );
-
-  function handleAiPopulate(notes: string) {
-    populateInspectionReport({ reportDetails: notes })
-      .then(res => { setReportNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
-      .catch(() => toast({ title: "Errore AI", variant: "destructive" }));
-  }
-
-  function startDrawing(e: any) { 
-    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
-    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
-    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
-  }
-  function stopDrawing() { setIsDrawing(false); }
-  function draw(e: any) {
-    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
-    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
-    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
-  }
 }
 
 export default function ContrattiPage() {
