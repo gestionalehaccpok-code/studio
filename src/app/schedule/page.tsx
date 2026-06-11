@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -152,7 +151,7 @@ export default function ScadenzarioPage() {
   const { users, isLoading: isUsersLoading } = useUsers();
   const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
-  const { catalogServices, categories, inspectionSettings } = useServices();
+  const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -382,6 +381,7 @@ export default function ScadenzarioPage() {
   }, [jobs, clients, isMounted, users, catalogServices, isAdminOrOffice, currentUserProfile, myIdentityAliases, isJobsLoading, isClientsLoading, isUsersLoading, plannedItemIdsSet]);
 
   const categoriesInType = useMemo(() => {
+    if (!catalogServices) return [];
     if (typeFilter === "all") return Array.from(new Set(catalogServices.map(s => s.category).filter(Boolean))).sort();
     if (typeFilter === "sampling") return ["Tamponi", "Acqua", "Alimenti"];
     return Array.from(new Set(catalogServices.filter(s => !['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(s.id)).map(s => s.category).filter(Boolean))).sort();
@@ -828,11 +828,9 @@ export default function ScadenzarioPage() {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
       
-      // Controllo esistenza scadenza pendente per lo stesso servizio/corsista
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
-          // Se è la pratica corrente cerco nell'array aggiornato, altrimenti in j.items
           const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
           return itemsToSearch.some(it => 
             it.status === 'pending' && 
@@ -967,7 +965,6 @@ export default function ScadenzarioPage() {
 
             <Card className="shadow-sm border-none bg-white p-6">
               <div className="space-y-6">
-                {/* RIGA 1: CLIENTE, GRUPPO, CONSULENTE */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Cliente</Label>
@@ -995,7 +992,7 @@ export default function ScadenzarioPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Consulente</Label>
-                    <Select value={consultantFilter} onValueChange={setConfirmFilter}>
+                    <Select value={consultantFilter} onValueChange={setConsultantFilter}>
                       <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti i consulenti" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
@@ -1005,7 +1002,6 @@ export default function ScadenzarioPage() {
                   </div>
                 </div>
 
-                {/* RIGA 2: MACRO TIPOLOGIA, CATEGORIA, STATO */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Macro Tipologia</Label>
@@ -1043,7 +1039,6 @@ export default function ScadenzarioPage() {
                   </div>
                 </div>
 
-                {/* RIGA 3: PERIODO DATE E RESET */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Scadenza Dal</Label>
