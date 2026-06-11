@@ -709,7 +709,7 @@ export default function DashboardPage() {
                 {analyticalData.topSpenders.length > 0 ? (
                   <div className="divide-y divide-green-50">
                     {analyticalData.topSpenders.map((item) => (
-                      <div className="p-5 flex items-center justify-between hover:bg-green-50/30 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
+                      <div key={item.id} className="p-5 flex items-center justify-between hover:bg-green-50/30 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
                         <div className="flex flex-col min-w-0 pr-4">
                           <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
                           <span className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-0.5">
@@ -741,7 +741,7 @@ export default function DashboardPage() {
                 {analyticalData.lowSpenders.length > 0 ? (
                   <div className="divide-y divide-slate-50">
                     {analyticalData.lowSpenders.map((item) => (
-                      <div className="p-5 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
+                      <div key={item.id} className="p-5 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
                         <div className="flex flex-col min-w-0 pr-4">
                           <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
                           <span className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-0.5">
@@ -810,13 +810,13 @@ export default function DashboardPage() {
                       dataKey="month" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fontSize: 11, fontWeight: 900, fill: '#64748b' }} 
+                      tick={{ fontSize: 11, fontWeights: 900, fill: '#64748b' }} 
                       dy={10}
                     />
                     <YAxis 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fontSize: 10, fontWeight: 700, fill: '#94a3b8' }}
+                      tick={{ fontSize: 10, fontWeights: 700, fill: '#94a3b8' }}
                       tickFormatter={(value) => `€${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`}
                     />
                     <Tooltip content={<ChartTooltipContent indicator="line" />} />
