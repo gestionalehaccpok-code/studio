@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -100,6 +101,7 @@ export default function LaboratoryPage() {
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   
   // Shipment List Filters
+  const [searchListClient, setSearchListClient] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -180,6 +182,7 @@ export default function LaboratoryPage() {
       const matchesTab = activeListTab === 'active' ? l.status !== 'archiviata' : l.status === 'archiviata';
       const matchesStatus = statusFilter === 'all' || l.status === statusFilter;
       const matchesType = listTypeFilter === 'all' || l.type === listTypeFilter;
+      const matchesClient = !searchListClient || l.samples.some(s => s.clientName.toLowerCase().includes(searchListClient.toLowerCase()));
       
       let matchesDate = true;
       if (dateFrom || dateTo) {
@@ -191,9 +194,9 @@ export default function LaboratoryPage() {
           matchesDate = isWithinInterval(lDate, { start, end });
         } catch (e) { matchesDate = true; }
       }
-      return matchesTab && matchesStatus && matchesDate && matchesType;
+      return matchesTab && matchesStatus && matchesDate && matchesType && matchesClient;
     }).sort((a, b) => b.date.localeCompare(a.date));
-  }, [shipmentLists, activeListTab, statusFilter, listTypeFilter, dateFrom, dateTo]);
+  }, [shipmentLists, activeListTab, statusFilter, listTypeFilter, searchListClient, dateFrom, dateTo]);
 
   const statsData = useMemo(() => {
     if (!statsDateFrom || !statsDateTo) return { tampone: 0, acqua: 0, alimento: 0, total: 0, breakdowns: { tampone: {}, acqua: {}, alimento: {} } };
@@ -415,6 +418,14 @@ export default function LaboratoryPage() {
     toast({ title: "Voce rimossa" });
   };
 
+  const handleRemoveSampleFromList = (listId: string, sampleId: string) => {
+    if (!selectedList) return;
+    const nextSamples = selectedList.samples.filter(s => s.id !== sampleId);
+    updateShipmentList(listId, { samples: nextSamples });
+    setSelectedList({ ...selectedList, samples: nextSamples });
+    toast({ title: "Campione rimosso dalla lista", description: "Il campione è tornato tra i pendenti." });
+  };
+
   const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
     if (!selectedList) return;
 
@@ -499,12 +510,30 @@ export default function LaboratoryPage() {
 
           <TabsContent value="active_lists" className="space-y-6">
             <Card className="shadow-sm border-none bg-white p-6">
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
-                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Stato Spedizione</Label><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="aperta">Aperta</SelectItem><SelectItem value="inviata">Inviata</SelectItem><SelectItem value="ricezione_verbali">In Analisi</SelectItem><SelectItem value="completata">Completata</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                <Button variant="ghost" onClick={()=>{setStatusFilter("all");setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
+              <div className="space-y-6">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Cerca Cliente nelle Liste</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      placeholder="Filtra liste per ragione sociale cliente..." 
+                      className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm font-bold"
+                      value={searchListClient}
+                      onChange={e => setSearchListClient(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Stato Spedizione</Label><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="aperta">Aperta</SelectItem><SelectItem value="inviata">Inviata</SelectItem><SelectItem value="ricezione_verbali">In Analisi</SelectItem><SelectItem value="completata">Completata</SelectItem></SelectContent></Select></div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                  <Button variant="ghost" onClick={()=>{setStatusFilter("all");setListTypeFilter("all");setSearchListClient("");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
+                </div>
               </div>
             </Card>
             <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
@@ -517,12 +546,26 @@ export default function LaboratoryPage() {
           
           <TabsContent value="archived_lists" className="space-y-6">
              <Card className="shadow-sm border-none bg-white p-6">
-               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
-                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
-                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                 <Button variant="ghost" onClick={()=>{setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
-               </div>
+                <div className="space-y-6">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Cerca Cliente nelle Liste</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        placeholder="Filtra liste per ragione sociale cliente..." 
+                        className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm font-bold"
+                        value={searchListClient}
+                        onChange={e => setSearchListClient(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
+                    <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
+                    <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                    <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                    <Button variant="ghost" onClick={()=>{setListTypeFilter("all");setSearchListClient("");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
+                  </div>
+                </div>
              </Card>
              <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
                const progress = calculateListProgress(list);
@@ -802,6 +845,7 @@ export default function LaboratoryPage() {
                                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
                                   <TableHead className="font-black uppercase text-[10px]">Analisi / Punto</TableHead>
                                   <TableHead className="font-black uppercase text-[10px]">Operatività</TableHead>
+                                  <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -851,6 +895,17 @@ export default function LaboratoryPage() {
                                           ))}
                                         </div>
                                       )}
+                                    </TableCell>
+                                    <TableCell className="text-right pr-6">
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-8 w-8 text-destructive rounded-xl hover:bg-red-50"
+                                        onClick={() => handleRemoveSampleFromList(selectedList!.id, s.id)}
+                                        title="Rimuovi campione e riporta tra i pendenti"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
                                     </TableCell>
                                   </TableRow>
                                 ))}
@@ -1049,3 +1104,4 @@ export default function LaboratoryPage() {
 }
 
 function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
+
