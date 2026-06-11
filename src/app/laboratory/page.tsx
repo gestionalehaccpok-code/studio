@@ -539,7 +539,25 @@ export default function LaboratoryPage() {
             <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
               const progress = calculateListProgress(list);
               return (
-                <TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5" /></div></TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>
+                <TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5" /></div></TableCell><TableCell className="text-right pr-6">
+                  <div className="flex justify-end gap-1">
+                    {list.status === 'completata' && progress === 100 && activeListTab === 'active' && (
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-slate-500 hover:text-slate-700" 
+                        onClick={() => {
+                          updateShipmentList(list.id, { status: 'archiviata' });
+                          toast({ title: "Lista Archiviata", description: `La lista ${list.id} è stata spostata in archivio.` });
+                        }}
+                        title="Archivia"
+                      >
+                        <Archive className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button>
+                  </div>
+                </TableCell></TableRow>
               );
             })}</TableBody></Table></CardContent></Card>
           </TabsContent>
@@ -574,7 +592,7 @@ export default function LaboratoryPage() {
                );
              })}</TableBody></Table></CardContent></Card>
           </TabsContent>
-
+          
           <TabsContent value="stats" className="space-y-10 animate-in fade-in duration-500">
             <Card className="shadow-sm border-none bg-white p-8 rounded-[2.5rem]">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -888,7 +906,7 @@ export default function LaboratoryPage() {
                                             <div key={chk.id} className="flex items-center gap-2 p-1.5 bg-slate-50 rounded-lg group/chk">
                                               <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedList!.id, chk.id, s.id)} className="h-3 w-3" />
                                               <span className={cn("text-[9px] font-bold uppercase truncate", chk.completed && "line-through text-slate-400")}>{chk.label}</span>
-                                              <Button variant="ghost" size="icon" className="h-4 w-4 text-destructive p-0 ml-auto opacity-0 group-hover/chk:opacity-100" onClick={() => handleRemoveCheckItem(selectedList!.id, chk.id, s.id)}>
+                                              <Button variant="ghost" size="icon" className="h-3 w-3 text-destructive p-0 ml-auto opacity-0 group-hover/chk:opacity-100" onClick={() => handleRemoveCheckItem(selectedList!.id, chk.id, s.id)}>
                                                 <X className="h-3 w-3" />
                                               </Button>
                                             </div>
@@ -1104,4 +1122,3 @@ export default function LaboratoryPage() {
 }
 
 function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
-
