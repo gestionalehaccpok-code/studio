@@ -66,7 +66,8 @@ import {
   Zap,
   BellRing,
   Link2,
-  Import
+  Import,
+  PlayCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -833,7 +834,8 @@ export default function ScadenzarioPage() {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(oldDeadline), duration);
       
-      const hasExistingPending = jobs
+      // Controllo se esistono movimenti FUTURI (rispetto alla scadenza attuale) in stato pending
+      const hasFuturePending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
           const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
@@ -841,11 +843,13 @@ export default function ScadenzarioPage() {
             it.status === 'pending' && 
             it.serviceId === serviceId && 
             ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)) &&
-            (it.suggestedPoint || "") === oldPoint
+            (it.suggestedPoint || "") === oldPoint &&
+            it.plannedDeadline > oldDeadline
           );
         });
 
-      if (!hasExistingPending) {
+      if (!hasFuturePending) {
+        // Creazione nuovo movimento futuro basato sull'intervallo stabilito
         nextItems.push({ 
           ...currentItem, 
           status: 'pending', 
@@ -865,7 +869,6 @@ export default function ScadenzarioPage() {
       currentItem.price = parseFloat(editPrice) || 0;
       
       // CASCADE UPDATE: sincronizza le date delle catene future PENDENTI solo se riprogrammiamo un item ancora PENDING
-      // Se marcato COMPLETED, non deve spostare i peer (bug risolto: i peer non spariscono più)
       if (syncFuture && job.status === 'scheduled' && newStatus === 'pending') {
         const duration = parseInt(editDuration) || 12;
         const newBaseDate = parseISO(editDeadline);
