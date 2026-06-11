@@ -709,7 +709,7 @@ export default function DashboardPage() {
                 {analyticalData.topSpenders.length > 0 ? (
                   <div className="divide-y divide-green-50">
                     {analyticalData.topSpenders.map((item) => (
-                      <div key={item.id} className="p-5 flex items-center justify-between hover:bg-green-50/30 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
+                      <div className="p-5 flex items-center justify-between hover:bg-green-50/30 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
                         <div className="flex flex-col min-w-0 pr-4">
                           <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
                           <span className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-0.5">
@@ -741,7 +741,7 @@ export default function DashboardPage() {
                 {analyticalData.lowSpenders.length > 0 ? (
                   <div className="divide-y divide-slate-50">
                     {analyticalData.lowSpenders.map((item) => (
-                      <div key={item.id} className="p-5 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
+                      <div className="p-5 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer" onClick={() => router.push(`/clients/${item.id}`)}>
                         <div className="flex flex-col min-w-0 pr-4">
                           <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
                           <span className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-0.5">
@@ -785,11 +785,12 @@ export default function DashboardPage() {
               </Select>
             </div>
           </CardHeader>
-          <CardContent className="pt-12 p-8 flex flex-col gap-12">
+          <CardContent className="pt-12 p-8 space-y-12">
+            {/* Grafico Area */}
             <div className="h-[400px] w-full">
               <ChartContainer config={chartConfig}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={monthlyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 0 }}>
+                  <AreaChart data={monthlyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
                     <defs>
                       <linearGradient id="colorRev" x1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
@@ -854,6 +855,7 @@ export default function DashboardPage() {
               </ChartContainer>
             </div>
             
+            {/* Griglia Card Mensili posizionata sotto il grafico */}
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 border-t pt-8">
               {monthlyRevenueData.map((m, i) => (
                 <div key={i} className={cn(
