@@ -349,7 +349,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount + acc, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -647,18 +647,14 @@ export default function DashboardPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart 
                       data={analyticalData.topServices} 
-                      margin={{ left: 10, right: 10, top: 40, bottom: 80 }}
+                      margin={{ left: 10, right: 10, top: 40, bottom: 20 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                       <XAxis 
                         dataKey="name" 
                         axisLine={false} 
                         tickLine={false} 
-                        tick={{ fontSize: 9, fontWeight: '900', textTransform: 'uppercase', fill: '#64748b' }} 
-                        height={100}
-                        interval={0}
-                        angle={-45}
-                        textAnchor="end"
+                        tick={false}
                       />
                       <YAxis hide domain={[0, 'dataMax + 2']} />
                       <Tooltip 
