@@ -843,6 +843,7 @@ export default function ScadenzarioPage() {
           return itemsToSearch.some(it => 
             it.status === 'pending' && 
             it.serviceId === serviceId && 
+            (it.analysisId === currentItem.analysisId) && 
             ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)) &&
             (it.suggestedPoint || "") === oldPoint &&
             it.plannedDeadline > oldDeadline
@@ -1141,7 +1142,7 @@ export default function ScadenzarioPage() {
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
                                     <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteItem(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                    <AlertDialogAction onClick={() => { handleDeleteItem(item.jobId, item.itemIndex); toast({title:"Eliminato"}); }} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
                                   </AlertDialogFooter>
                                 </AlertDialogContent>
                               </AlertDialog>
@@ -1417,7 +1418,7 @@ export default function ScadenzarioPage() {
                       <div className="space-y-1">
                         <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
                         <p className="text-xs font-medium uppercase text-slate-600">
-                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? safeFormatDate(selectedManageItem.traineeDetails.birthDate) : 'N/D'}
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
                         </p>
                       </div>
                       <div className="space-y-1">
