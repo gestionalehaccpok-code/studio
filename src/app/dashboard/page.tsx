@@ -879,7 +879,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* MODALE SOSPESE */}
-        <Dialog open={isSuspendedModalOpen} onOpenChange={isSuspendedModalOpen}>
+        <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
           <DialogContent className="sm:max-w-[850px] h-[75vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
               <div className="flex items-center gap-4">
@@ -973,7 +973,7 @@ export default function DashboardPage() {
                   <p className="text-[10px] font-black uppercase text-indigo-600 mt-1">Periodo: {startDate} — {endDate}</p>
                 </div>
               </div>
-            </Header>
+            </DialogHeader>
             <ScrollArea className="flex-1 bg-white">
               <Table>
                 <TableHeader>
@@ -1059,8 +1059,4 @@ export default function DashboardPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function isValidDate(d: any) {
-  return d instanceof Date && !isNaN(d.getTime());
 }
