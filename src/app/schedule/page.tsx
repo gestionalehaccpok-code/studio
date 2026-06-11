@@ -835,6 +835,7 @@ export default function ScadenzarioPage() {
       const nextDate = addMonths(parseISO(oldDeadline), duration);
       
       // Controllo se esistono movimenti FUTURI (rispetto alla scadenza attuale) in stato pending
+      // Cerchiamo in TUTTI i job 'scheduled' del cliente
       const hasFuturePending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
