@@ -506,7 +506,7 @@ export default function ScadenzarioPage() {
 
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
     const newItem: PlannedItem = { 
-      id: `ITEM-AI-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
+      id: `ITEM-AI-${Date.now()}-${Math.random()}`, 
       name: service.name, 
       serviceId: service.id, 
       type: 'service', 
@@ -533,7 +533,7 @@ export default function ScadenzarioPage() {
   const handleAddService = (service: Service) => {
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
     const newItem: PlannedItem = { 
-      id: `ITEM-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
+      id: `ITEM-${Date.now()}-${Math.random()}`, 
       name: service.name, 
       serviceId: service.id, 
       type: 'service', 
@@ -558,7 +558,7 @@ export default function ScadenzarioPage() {
 
     const labels = { tamponi: 'Campionamento Tampone', acqua: 'Campionamento Acqua', alimenti: 'Campionamento Alimento' };
     const newItem: PlannedItem = { 
-      id: `SAMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
+      id: `SAMP-${Date.now()}-${Math.random()}`, 
       name: `${labels[samplingType]}: ${analysis.name}`, 
       serviceId: samplingType.toUpperCase(), 
       analysisId: samplingAnalysisId, 
@@ -802,6 +802,7 @@ export default function ScadenzarioPage() {
     const traineeId = currentItem.trainees?.[0]?.id;
     const serviceId = currentItem.serviceId;
     const currentDeadlineStr = currentItem.plannedDeadline;
+    const currentPoint = currentItem.suggestedPoint || "";
 
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) return;
@@ -811,9 +812,10 @@ export default function ScadenzarioPage() {
         if (idx === itemIdx) return true;
         const isSameService = it.serviceId === serviceId;
         const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isSamePoint = (it.suggestedPoint || "") === currentPoint;
         const isFuture = it.plannedDeadline > currentDeadlineStr;
         const isPending = it.status === 'pending';
-        return !(isSameService && isSameTrainee && isFuture && isPending);
+        return !(isSameService && isSameTrainee && isSamePoint && isFuture && isPending);
       });
     } else {
       currentItem.status = newStatus as any;
@@ -835,7 +837,8 @@ export default function ScadenzarioPage() {
           return itemsToSearch.some(it => 
             it.status === 'pending' && 
             it.serviceId === serviceId && 
-            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId))
+            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId)) &&
+            (it.suggestedPoint || "") === currentPoint
           );
         });
 
@@ -863,7 +866,10 @@ export default function ScadenzarioPage() {
         let occurrenceCount = 1;
         for (let i = 0; i < nextItems.length; i++) {
           if (i <= itemIdx) continue;
-          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
+          if (nextItems[i].serviceId === currentItem.serviceId && 
+             (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && 
+             nextItems[i].status === 'pending' &&
+             (nextItems[i].suggestedPoint || "") === currentPoint) {
             nextItems[i] = { ...nextItems[i], plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), suggestedPoint: editSuggestedPoint, duration: duration };
             occurrenceCount++;
           }
