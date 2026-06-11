@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -151,7 +152,7 @@ export default function ScadenzarioPage() {
   const { users, isLoading: isUsersLoading } = useUsers();
   const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
-  const { services: catalogServices, categories, inspectionSettings } = useServices();
+  const { catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -222,7 +223,7 @@ export default function ScadenzarioPage() {
   // Trainee Selection State (Copy)
   const [isTraineeSelectionModalOpen, setIsTraineeSelectionModalOpen] = useState(false);
   const [targetSelectionItemId, setTargetSelectionItemId] = useState<string | null>(null);
-  const [selectedTraineesForImport, setSelectedTraineesForImport] = useState<Array<{ source: string, trainee: TraineeInfo }>>([]);
+  const [selectedTraineesForImport, setSelectedTraineesForImport] = useState<Array<{ id: string, source: string, trainee: TraineeInfo }>>([]);
 
   // Trainee Forms State (Wizard)
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
@@ -505,7 +506,7 @@ export default function ScadenzarioPage() {
 
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
     const newItem: PlannedItem = { 
-      id: `ITEM-AI-${Date.now()}`, 
+      id: `ITEM-AI-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
       name: service.name, 
       serviceId: service.id, 
       type: 'service', 
@@ -532,7 +533,7 @@ export default function ScadenzarioPage() {
   const handleAddService = (service: Service) => {
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
     const newItem: PlannedItem = { 
-      id: `ITEM-${Date.now()}`, 
+      id: `ITEM-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
       name: service.name, 
       serviceId: service.id, 
       type: 'service', 
@@ -557,7 +558,7 @@ export default function ScadenzarioPage() {
 
     const labels = { tamponi: 'Campionamento Tampone', acqua: 'Campionamento Acqua', alimenti: 'Campionamento Alimento' };
     const newItem: PlannedItem = { 
-      id: `SAMP-${Date.now()}`, 
+      id: `SAMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
       name: `${labels[samplingType]}: ${analysis.name}`, 
       serviceId: samplingType.toUpperCase(), 
       analysisId: samplingAnalysisId, 
@@ -758,7 +759,7 @@ export default function ScadenzarioPage() {
     });
     if (allMovements.length > 0) {
       addJob({ 
-        id: `SCD-${Date.now()}`, 
+        id: `SCD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, 
         clientId: selectedClientId, 
         title: `Pianificazione Ricorrente`, 
         status: 'scheduled', 
@@ -966,7 +967,7 @@ export default function ScadenzarioPage() {
 
             <Card className="shadow-sm border-none bg-white p-6">
               <div className="space-y-6">
-                {/* RIGA 1: CLIENTE, CORSISTA, GRUPPO, CONSULENTE */}
+                {/* RIGA 1: CLIENTE, GRUPPO, CONSULENTE */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Cliente</Label>
@@ -994,7 +995,7 @@ export default function ScadenzarioPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black ml-1">Consulente</Label>
-                    <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                    <Select value={consultantFilter} onValueChange={setConfirmFilter}>
                       <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti i consulenti" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
@@ -1463,5 +1464,3 @@ export default function ScadenzarioPage() {
     </DashboardLayout>
   );
 }
-
-function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
