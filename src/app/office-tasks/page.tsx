@@ -191,8 +191,6 @@ export default function OfficeTasksPage() {
   const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
   const [detailTechnicalDeadline, setDetailTechnicalDeadline] = useState("");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
-  const [editingIntegrationId, setEditingIntegrationId] = useState<string | null>(null);
-  const [editIntegrationMessage, setEditIntegrationMessage] = useState("");
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const detailAttachmentInputRef = useRef<HTMLInputElement>(null);
 
@@ -204,7 +202,6 @@ export default function OfficeTasksPage() {
 
   // Refs per l'upload file
   const integrationFileInputRef = useRef<HTMLInputElement>(null);
-  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   const kanbanColumns = useMemo(() => {
     return (companySettings.kanbanColumns || DEFAULT_COLUMNS).sort((a, b) => a.order - b.order);
@@ -536,31 +533,6 @@ export default function OfficeTasksPage() {
     }, 500);
   };
 
-  const handleUpdateIntegration = (integrationId: string) => {
-    if (!selectedViewContract || !editIntegrationMessage.trim()) return;
-    const nextIntegrations = (selectedViewContract.integrations || []).map(int => 
-      int.id === integrationId ? { ...int, message: editIntegrationMessage.trim() } : int
-    );
-    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
-    setEditingIntegrationId(null);
-    setEditIntegrationMessage("");
-    toast({ title: "Integrazione Aggiornata" });
-  };
-
-  const handleDeleteIntegration = (integrationId: string) => {
-    if (!selectedViewContract) return;
-    const nextIntegrations = (selectedViewContract.integrations || []).filter(int => int.id !== integrationId);
-    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
-    toast({ title: "Integrazione Rimossa" });
-  };
-
-  const handleDeleteResolution = (resolutionId: string) => {
-    if (!selectedViewContract) return;
-    const nextResolutions = (selectedViewContract.resolutions || []).filter(res => res.id !== resolutionId);
-    updateJob(selectedViewContract.id, { resolutions: nextResolutions });
-    toast({ title: "Risoluzione Rimossa" });
-  };
-
   const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !selectedViewContract) return;
@@ -872,9 +844,17 @@ export default function OfficeTasksPage() {
     printWindow.document.close();
   };
 
-  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
-
-  if (!isMounted) return null;
+  const startDrawing = (e: any) => { 
+    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
+    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
+  };
+  const stopDrawing = () => { setIsDrawing(false); };
+  const draw = (e: any) => {
+    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
+    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
+  };
 
   return (
     <DashboardLayout fullWidth>
@@ -1260,7 +1240,7 @@ export default function OfficeTasksPage() {
                                   )}
                                 </div>
                                 <div className="flex gap-1 opacity-0 group-hover/chk:opacity-100 transition-opacity">
-                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                 </div>
                               </div>
                             ))}
@@ -1837,9 +1817,9 @@ export default function OfficeTasksPage() {
 
         <Dialog open={isIntegrationModalOpen} onOpenChange={setIsIntegrationModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-blue-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><MessageCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Integra Pratica</DialogTitle><p className="text-[10px] font-bold text-blue-600 uppercase">Aggiungi commenti o allegati alla lavorazione</p></div></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-blue-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><MessageCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Integra Pratica</DialogTitle></div></div></DialogHeader>
             <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Commento / Integrazione *</Label><Textarea placeholder="Scrivi qui le informazioni aggiuntive..." className="min-h-[120px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={newIntegrationMessage || ""} onChange={e => setNewIntegrationMessage(e.target.value)} /></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Messaggio Integrazione *</Label><Textarea placeholder="Scrivi qui..." className="min-h-[120px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={newIntegrationMessage} onChange={e => setNewIntegrationMessage(e.target.value)} /></div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-[10px] font-black uppercase text-slate-400">Allegati Integrativi</Label>
@@ -1851,12 +1831,105 @@ export default function OfficeTasksPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-blue-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsIntegrationModalOpen(false)}>Annulla</Button><Button onClick={handleSaveIntegration} disabled={!newIntegrationMessage.trim() || isUploadingIntegration} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">{isUploadingIntegration ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Conferma Integrazione</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-blue-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={() => setIsIntegrationModalOpen(false)}>Annulla</Button><Button onClick={handleSaveIntegration} disabled={!newIntegrationMessage.trim() || isUploadingIntegration} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">Salva Integrazione</Button></DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Copia Partecipanti</DialogTitle>
+                  <p className="text-[10px] font-bold text-blue-600 uppercase">Seleziona corsisti da altri servizi o anagrafica</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8">
+              <div className="space-y-4">
+                {availableTraineesToCopy.map((t, tIdx) => (
+                  <div 
+                    key={tIdx} 
+                    className={cn(
+                      "flex items-center gap-4 p-4 rounded-2xl border transition-all cursor-pointer",
+                      selectedTraineesToImport.some(st => st.name === t.name) ? "border-blue-600 bg-blue-50" : "border-slate-100"
+                    )}
+                    onClick={() => {
+                      const isSelected = selectedTraineesToImport.some(st => st.name === t.name);
+                      if (isSelected) {
+                        setSelectedTraineesToImport(selectedTraineesToImport.filter(st => st.name !== t.name));
+                      } else {
+                        setSelectedTraineesToImport([...selectedTraineesToImport, t]);
+                      }
+                    }}
+                  >
+                    <Checkbox checked={selectedTraineesToImport.some(st => st.name === t.name)} onCheckedChange={() => {}} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-black uppercase truncate text-slate-800">{t.name}</p>
+                      <p className="text-[9px] text-slate-400 font-bold uppercase truncate">{t.jobRole || '—'} {t.birthPlace && `• ${t.birthPlace}`}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0">
+              <Button variant="ghost" onClick={() => setIsTraineeSelectionModalOpen(false)} className="rounded-xl font-bold px-8">Annulla</Button>
+              <Button onClick={handleConfirmTraineeSelection} disabled={selectedTraineesToImport.length === 0} className="font-black px-12 h-14 bg-blue-600 text-white shadow-lg">Importa Selezionati ({selectedTraineesToImport.length})</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}><DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-slate-50/50"><DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle></DialogHeader><div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto bg-white">{checklistTemplates.map(tpl => (
+          <Card 
+            key={tpl.id} 
+            className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
+            onClick={() => { 
+              if (!targetTemplateContractId || targetTemplateItemIdx === null) return; 
+              const job = allJobs.find(j => j.id === targetTemplateContractId); 
+              if (!job) return; 
+              const newItems = tpl.items.map(label => ({ id: `CHK-TPL-${Math.random()}`, label, completed: false } as OperationalChecklistItem)) 
+              if (targetTemplateItemIdx === 'global') updateJob(targetTemplateContractId, { globalChecklist: [...(job.globalChecklist || []), ...newItems] }); 
+              else { const nextItems = JSON.parse(JSON.stringify(job.items)); nextItems[targetTemplateItemIdx].operationalChecklist = [...(nextItems[targetTemplateItemIdx].operationalChecklist || []), ...newItems]; updateJob(targetTemplateContractId, { items: nextItems }); } 
+              setIsTemplateModalOpen(false); setTargetTemplateItemIdx(null); setTargetTemplateContractId(null); toast({ title: "Checklist Importata" }); 
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div><h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4><p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p></div>
+              <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+            </div>
+          </Card>
+        ))}</div></DialogContent></Dialog>
+
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
+        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e)=>targetTraineeItemIdx!==null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
       </div>
     </DashboardLayout>
   );
+
+  function handleAiPopulate(notes: string) {
+    populateInspectionReport({ reportDetails: notes })
+      .then(res => { setReportNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
+      .catch(() => toast({ title: "Errore AI", variant: "destructive" }));
+  }
+
+  function startDrawing(e: any) { 
+    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
+    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
+  }
+  function stopDrawing() { setIsDrawing(false); }
+  function draw(e: any) {
+    if(!isDrawing || !canvasRef.current)return; const ctx=canvasRef.current.getContext('2d'); if(!ctx)return;
+    const rect=canvasRef.current.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
+    ctx.lineTo(clientX-rect.left, clientY-rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top); setHasSignature(true);
+  }
 }
 
-function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
+export default function ContrattiPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+      <ContrattiContent />
+    </Suspense>
+  );
+}
