@@ -785,91 +785,95 @@ export default function DashboardPage() {
               </Select>
             </div>
           </CardHeader>
-          <CardContent className="pt-12 p-8 space-y-12">
-            {/* Grafico Area */}
-            <div className="h-[400px] w-full">
-              <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={monthlyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                    <defs>
-                      <linearGradient id="colorRev" x1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                      </linearGradient>
-                      <linearGradient id="colorPending" x1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                      </linearGradient>
-                      <linearGradient id="colorOverdue" x1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis 
-                      dataKey="month" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fontSize: 11, fontWeights: 900, fill: '#64748b' }} 
-                      dy={10}
-                    />
-                    <YAxis 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fontSize: 10, fontWeights: 700, fill: '#94a3b8' }}
-                      tickFormatter={(value) => `€${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`}
-                    />
-                    <Tooltip content={<ChartTooltipContent indicator="line" />} />
-                    <Area 
-                      type="monotone" 
-                      dataKey="revenue" 
-                      name="Fatturato Lordo"
-                      stroke="#10b981" 
-                      strokeWidth={4}
-                      fillOpacity={1} 
-                      fill="url(#colorRev)" 
-                      animationDuration={1500}
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="pending" 
-                      name="Residuo"
-                      stroke="#3b82f6" 
-                      strokeWidth={2}
-                      fillOpacity={1} 
-                      fill="url(#colorPending)" 
-                      animationDuration={1500}
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="overdue" 
-                      name="Insoluto"
-                      stroke="#ef4444" 
-                      strokeWidth={2}
-                      fillOpacity={1} 
-                      fill="url(#colorOverdue)" 
-                      animationDuration={1500}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            </div>
-            
-            {/* Griglia Card Mensili posizionata sotto il grafico */}
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 border-t pt-8">
-              {monthlyRevenueData.map((m, i) => (
-                <div key={i} className={cn(
-                  "p-4 rounded-2xl border transition-all",
-                  m.revenue > 0 ? "bg-white border-slate-100 shadow-sm" : "bg-slate-50 border-slate-100 opacity-40"
-                )}>
-                  <p className="text-[10px] font-black uppercase text-slate-400 mb-1">{m.month}</p>
-                  <div className="space-y-1">
-                    <p className="text-xs font-black text-slate-800">Tot: €{m.revenue.toLocaleString('it-IT')}</p>
-                    {m.pending > 0 && <p className="text-[9px] font-bold text-blue-600">Res: €{m.pending.toLocaleString('it-IT')}</p>}
-                    {m.overdue > 0 && <p className="text-[9px] font-bold text-red-600">Ins: €{m.overdue.toLocaleString('it-IT')}</p>}
-                  </div>
+          <CardContent className="p-8">
+            <div className="flex flex-col space-y-16">
+              {/* Grafico Area */}
+              <div className="h-[450px] w-full relative">
+                <ChartContainer config={chartConfig}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={monthlyRevenueData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                      <defs>
+                        <linearGradient id="colorRev" x1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="colorPending" x1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="colorOverdue" x1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis 
+                        dataKey="month" 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 11, fontWeights: 900, fill: '#64748b' }} 
+                        dy={10}
+                      />
+                      <YAxis 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fontWeights: 700, fill: '#94a3b8' }}
+                        tickFormatter={(value) => `€${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`}
+                      />
+                      <Tooltip content={<ChartTooltipContent indicator="line" />} />
+                      <Area 
+                        type="monotone" 
+                        dataKey="revenue" 
+                        name="Fatturato Lordo"
+                        stroke="#10b981" 
+                        strokeWidth={4}
+                        fillOpacity={1} 
+                        fill="url(#colorRev)" 
+                        animationDuration={1500}
+                      />
+                      <Area 
+                        type="monotone" 
+                        dataKey="pending" 
+                        name="Residuo"
+                        stroke="#3b82f6" 
+                        strokeWidth={2}
+                        fillOpacity={1} 
+                        fill="url(#colorPending)" 
+                        animationDuration={1500}
+                      />
+                      <Area 
+                        type="monotone" 
+                        dataKey="overdue" 
+                        name="Insoluto"
+                        stroke="#ef4444" 
+                        strokeWidth={2}
+                        fillOpacity={1} 
+                        fill="url(#colorOverdue)" 
+                        animationDuration={1500}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              </div>
+              
+              {/* Griglia Card Mensili - Garantita separazione fisica */}
+              <div className="pt-10 border-t border-slate-100">
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                  {monthlyRevenueData.map((m, i) => (
+                    <div key={i} className={cn(
+                      "p-4 rounded-2xl border transition-all",
+                      m.revenue > 0 ? "bg-white border-slate-100 shadow-sm" : "bg-slate-50 border-slate-100 opacity-40"
+                    )}>
+                      <p className="text-[10px] font-black uppercase text-slate-400 mb-1">{m.month}</p>
+                      <div className="space-y-1">
+                        <p className="text-xs font-black text-slate-800">Tot: €{m.revenue.toLocaleString('it-IT')}</p>
+                        {m.pending > 0 && <p className="text-[9px] font-bold text-blue-600">Res: €{m.pending.toLocaleString('it-IT')}</p>}
+                        {m.overdue > 0 && <p className="text-[9px] font-bold text-red-600">Ins: €{m.overdue.toLocaleString('it-IT')}</p>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -969,7 +973,7 @@ export default function DashboardPage() {
                   <p className="text-[10px] font-black uppercase text-indigo-600 mt-1">Periodo: {startDate} — {endDate}</p>
                 </div>
               </div>
-            </DialogHeader>
+            </Header>
             <ScrollArea className="flex-1 bg-white">
               <Table>
                 <TableHeader>
@@ -1021,7 +1025,7 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-green-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
