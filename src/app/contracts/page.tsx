@@ -219,6 +219,11 @@ export function ContrattiContent() {
   const [isResolving, setIsResolving] = useState(false);
   const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
+  const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
+  const [rectifyReason, setRectifyReason] = useState("");
+  const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
+  const [isSendingRectify, setIsSendingRectify] = useState(false);
+
   const [isOverdueWarningOpen, setIsOverdueWarningOpen] = useState(false);
   const [overdueContractsForWarning, setOverdueContractsForWarning] = useState<any[]>([]);
 
@@ -875,7 +880,7 @@ export function ContrattiContent() {
   };
 
   const resetWizard = () => {
-    setStep(1); setEditingJobId(null); setClientSearch(""); setQuoteSearch(""); setClientCreationMode("existing");
+    setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 2, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(new Date(), 'yyyy-MM-dd') });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp(""); setProposedDeadlines([]); setSelectedProposedIds([]);
@@ -1126,20 +1131,73 @@ export function ContrattiContent() {
     if(traineeExcelInputRef.current) traineeExcelInputRef.current.value="";
   };
 
-  function handleAiPopulate(notes: string) {
-    setIsSuggesting(true);
-    populateInspectionReport({ reportDetails: notes })
-      .then(res => { setReportNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
-      .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
-      .finally(() => setIsSuggesting(false));
-  }
+  const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
+  const [rectifyReason, setRectifyReason] = useState("");
+  const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
+  const [isSendingRectify, setIsSendingRectify] = useState(false);
 
-  function startDrawing(e: any) { 
-    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
-    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
-    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
-  }
-  function stopDrawing() { setIsDrawing(false); }
+  const handleSendRectification = async () => {
+    if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
+    setIsSendingRectify(true);
+    try {
+      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${targetRectifyItem.deadline}\n\nMotivazione: ${rectifyReason.trim()}`;
+      addNotification({ 
+        title: "Richiesta Rettifica Scadenza", 
+        message: msgText, 
+        type: 'rectification', 
+        metadata: { 
+          contractId: targetRectifyItem.jobId, 
+          clientId: targetRectifyItem.clientId, 
+          clientName: targetRectifyItem.clientName, 
+          serviceName: targetRectifyItem.serviceName, 
+          deadline: targetRectifyItem.deadline, 
+          reason: rectifyReason.trim(), 
+          authorId: currentUserProfile.id, 
+          authorName: currentUserProfile.name 
+        } 
+      });
+      setIsRectifyModalOpen(false); 
+      setRectifyReason(""); 
+      setTargetRectifyItem(null);
+      toast({ title: "Richiesta Inviata" });
+    } catch (err) { 
+      toast({ title: "Errore Invio", variant: "destructive" }); 
+    } finally { 
+      setIsSendingRectify(false); 
+    }
+  };
+
+  const handleAddOrUpdateTrainee = (itemIdx: number) => {
+    if (!traineeForm.name) return;
+    const nextItems = [...(newContractData.items || [])];
+    let nextTrainees = nextItems[itemIdx].trainees || [];
+    if (editingTraineeId && editingTraineeId.itemIdx === itemIdx) {
+      nextTrainees = nextTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
+      setEditingTraineeId(null);
+    } else {
+      nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
+    }
+    nextItems[itemIdx].trainees = nextTrainees;
+    nextItems[itemIdx].qty = nextTrainees.length;
+    setNewContractData({ ...newContractData, items: nextItems });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
+  };
+
+  const startDrawing = (e: any) => { 
+    setIsDrawing(true); 
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+  };
+  const stopDrawing = () => { setIsDrawing(false); };
+  
   function draw(e: any) {
     if(!isDrawing || !canvasRef.current) return; 
     const ctx = canvasRef.current.getContext('2d'); 
@@ -1152,6 +1210,14 @@ export function ContrattiContent() {
     ctx.beginPath(); 
     ctx.moveTo(clientX - rect.left, clientY - rect.top); 
     setHasSignature(true);
+  }
+
+  function handleAiPopulate(notes: string) {
+    setIsSuggesting(true);
+    populateInspectionReport({ reportDetails: notes })
+      .then(res => { setReportNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
+      .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
+      .finally(() => setIsSuggesting(false));
   }
 
   function handlePrintContract() {
@@ -1195,53 +1261,6 @@ export function ContrattiContent() {
       if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
     }
   };
-
-  const handleAddOrUpdateTrainee = (itemIdx: number) => {
-    if (!traineeForm.name) return;
-    const nextItems = [...(newContractData.items || [])];
-    let nextTrainees = nextItems[itemIdx].trainees || [];
-    if (editingTraineeId && editingTraineeId.itemIdx === itemIdx) {
-      nextTrainees = nextTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
-      setEditingTraineeId(null);
-    } else {
-      nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
-    }
-    nextItems[itemIdx].trainees = nextTrainees;
-    nextItems[itemIdx].qty = nextTrainees.length;
-    setNewContractData({ ...newContractData, items: nextItems });
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
-  };
-
-  const handleSelectExistingClient = (clientId: string) => {
-    setNewContractData(prev => ({...prev, clientId: clientId}));
-    const clientJobs = allJobs.filter(j => j.clientId === clientId && (j.status === 'active' || j.status === 'archived'));
-    const now = startOfDay(new Date());
-    const overdue = clientJobs.map(j => {
-      const total = calculateTotalLordoForContract(j);
-      const initial = j.initialPayment || 0;
-      const payments = (j.payments || []).reduce((acc, p) => acc + p.amount, 0);
-      const instPaid = (j.installments || []).filter(i => i.paid).reduce((acc, inst) => acc + inst.amount, 0);
-      const residual = total - (initial + payments + instPaid);
-      const days = differenceInDays(now, parseISO(j.startDate));
-      const hasPlan = j.installments && j.installments.length > 0;
-      return { id: j.id, total, residual, isOverdue: residual > 0.01 && days > 60 && !hasPlan };
-    }).filter(j => j.isOverdue);
-    if (overdue.length > 0) { setOverdueContractsForWarning(overdue); setIsOverdueWarningOpen(true); }
-    const rangeStart = startOfMonth(subMonths(now, 1));
-    const rangeEnd = endOfMonth(addMonths(now, 2));
-    const proposed: any[] = [];
-    allJobs.filter(j => j.clientId === clientId && j.status === 'scheduled').forEach(job => {
-      job.items?.forEach((item, index) => {
-        const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
-        if (item.status === 'pending' && item.plannedDeadline && !isSampling) {
-          try { const d = parseISO(item.plannedDeadline); if (isWithinInterval(d, { start: rangeStart, end: rangeEnd })) { proposed.push({ ...item, jobId: job.id, itemIndex: index, uniqueId: `${job.id}-${index}` }); } } catch(e) {}
-        }
-      });
-    });
-    if (proposed.length > 0) { setProposedDeadlines(proposed); setSelectedProposedIds(proposed.map(p => p.uniqueId)); setIsProposedDeadlinesModalOpen(true); }
-  };
-
-  if (!isMounted) return null;
 
   return (
     <DashboardLayout>
@@ -1925,32 +1944,6 @@ export function ContrattiContent() {
                                 ))}
                               </div>
                             )}
-                            {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
-                              <div className="space-y-3 mt-6 pt-6 border-t border-dashed">
-                                <p className="text-[9px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2 px-1"><ShieldCheck className="h-3 w-3" /> Storico Risoluzioni Sospensioni</p>
-                                {selectedViewContract.resolutions.map((res: ResolutionEntry) => (
-                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2 group/res">
-                                    <div className="flex justify-between items-center">
-                                      <div className="flex items-center gap-2">
-                                        <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
-                                        <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
-                                      </div>
-                                      <Badge variant="outline" className="text-[7px] font-black uppercase border-green-200 text-green-600 bg-white shadow-sm">Sblocco</Badge>
-                                    </div>
-                                    <p className="text-xs font-medium text-slate-700 italic leading-relaxed">"{res.message}"</p>
-                                    {res.files && res.files.length > 0 && (
-                                      <div className="flex flex-wrap gap-2 pt-1">
-                                        {res.files.map((file, fIdx) => (
-                                          <Button key={fIdx} variant="ghost" size="sm" className="h-7 px-2 text-[8px] font-bold bg-white border border-green-100 rounded-lg hover:bg-blue-50" onClick={() => window.open(file.url, '_blank')}>
-                                            <Paperclip className="h-3 w-3 mr-1 text-green-600" /> {file.name}
-                                          </Button>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
                           </div>
                         </Card>
 
@@ -2372,7 +2365,7 @@ export function ContrattiContent() {
           <DialogContent className="sm:max-w-[550px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-10 border-b bg-red-50/50"><div className="flex flex-col items-center text-center gap-4"><div className="p-4 bg-red-600 text-white rounded-3xl shadow-lg animate-pulse"><AlertTriangle className="h-10 w-10" /></div><div><DialogTitle className="text-2xl font-black uppercase text-red-700 tracking-tight">Attenzione: Insoluti Rilevati!</DialogTitle></div></div></DialogHeader>
             <div className="p-10 space-y-6">
-              <Alert variant="destructive" className="bg-red-50 border-red-200 text-red-800 rounded-2xl"><Info className="h-4 w-4" /><AlertDescription className="text-sm font-bold">La lavorazione di questo nuovo contratto sarà <strong>automaticamente sospesa</strong> dall'ufficio fino a quando non verranno saldate le pendenze:</AlertDescription></Alert>
+              <Alert className="bg-red-50 border-red-200 text-red-800 rounded-2xl"><Info className="h-4 w-4" /><AlertDescription className="text-sm font-bold">La lavorazione di questo nuovo contratto sarà <strong>automaticamente sospesa</strong> dall'ufficio fino a quando non verranno saldate le pendenze:</AlertDescription></Alert>
               <div className="space-y-3">{overdueContractsForWarning.map(oc => (<div key={oc.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between"><div><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Contratto</p><p className="font-black text-sm text-slate-800">{oc.id}</p></div><div className="text-right"><p className="text-[10px] font-black text-red-600 uppercase tracking-widest">Residuo Insoluto</p><p className="font-black text-lg text-red-600">&euro;{oc.residual.toLocaleString('it-IT')}</p></div></div>))}</div>
             </div>
             <DialogFooter className="p-8 border-t bg-red-50/50"><Button className="w-full h-12 rounded-xl font-black uppercase text-xs bg-slate-800 hover:bg-slate-900 shadow-lg" onClick={() => setIsOverdueWarningOpen(false)}>Ho Preso Visione</Button></DialogFooter>
@@ -2406,11 +2399,34 @@ export function ContrattiContent() {
   );
 
   function startDrawing(e: any) { 
-    setIsDrawing(true); const canvas=canvasRef.current; if(!canvas)return; const ctx=canvas.getContext('2d'); if(!ctx)return;
-    const rect=canvas.getBoundingClientRect(); const clientX=(e.touches && e.touches[0])?e.touches[0].clientX:e.clientX; const clientY=(e.touches && e.touches[0])?e.touches[0].clientY:e.clientY;
-    ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000'; ctx.beginPath(); ctx.moveTo(clientX-rect.left, clientY-rect.top);
+    setIsDrawing(true); 
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
   }
+  
   function stopDrawing() { setIsDrawing(false); }
+
+  function draw(e: any) {
+    if(!isDrawing || !canvasRef.current) return; 
+    const ctx = canvasRef.current.getContext('2d'); 
+    if(!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect(); 
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX; 
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineTo(clientX - rect.left, clientY - rect.top); 
+    ctx.stroke(); 
+    ctx.beginPath(); 
+    ctx.moveTo(clientX - rect.left, clientY - rect.top); 
+    setHasSignature(true);
+  }
 }
 
 export default function ContrattiPage() {
