@@ -714,6 +714,47 @@ export function ContrattiContent() {
     }
   };
 
+  const handleConfirmSuspension = () => {
+    if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
+    const job = allJobs.find(j => j.id === targetContractId);
+    if (!job || !job.items) return;
+    
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    nextItems[targetItemIdx] = { 
+      ...nextItems[targetItemIdx], 
+      status: 'suspended', 
+      suspensionInfo: { 
+        reason: suspensionData.trim(), 
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'), 
+        authorId: currentUserProfile.id 
+      } 
+    };
+    
+    updateJob(targetContractId, { items: nextItems });
+    
+    const client = allClients.find(c => c.id === job.clientId);
+    addNotification({ 
+      title: "Sospensione Lavorazione", 
+      message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, 
+      type: 'suspension', 
+      metadata: { 
+        contractId: job.id, 
+        clientId: job.clientId, 
+        clientName: client?.name, 
+        reason: suspensionData.trim(), 
+        authorId: currentUserProfile.id, 
+        authorName: currentUserProfile.name, 
+        consultantId: job.createdBy 
+      } 
+    });
+    
+    setIsSuspensionModalOpen(false); 
+    setTargetContractId(null); 
+    setTargetItemIdx(null); 
+    setSuspensionReason("");
+    toast({ title: "Sospensione Segnalata" });
+  };
+
   const handleAddPaymentEntry = () => {
     if (!selectedViewContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
@@ -1429,7 +1470,7 @@ export function ContrattiContent() {
           <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle></div></div></DialogHeader>
             <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] rounded-xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={rectifyReason || ""} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-            <DialogFooter className="p-8 border-t bg-amber-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1452,7 +1493,9 @@ export function ContrattiContent() {
         </Dialog>
 
         <Dialog open={isPostAcquisitionModalOpen} onOpenChange={setIsPostAcquisitionModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-10 border-b bg-green-50/50"><div className="flex flex-col items-center text-center gap-4"><div className="p-4 bg-green-600 text-white rounded-3xl shadow-lg animate-bounce"><CheckCircle2 className="h-10 w-10" /></div><div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Contratto Acquisito!</DialogTitle><p className="font-bold text-[11px] uppercase text-green-700 mt-2">Pratica registrata con successo</p></div></div></DialogHeader><div className="p-10 space-y-6 text-center"><p className="text-sm font-medium text-slate-600 leading-relaxed">Desideri inviare il <strong>Link Pubblico</strong> del contratto al cliente per la consultazione immediata?</p><div className="flex flex-col gap-3"><Button className="h-14 rounded-2xl font-black uppercase text-xs gap-3 bg-primary shadow-lg shadow-primary/20" onClick={async () => { if (lastAcquiredContractId && lastAcquiredClientEmail) { await sendDocumentNotificationEmail(mailSettings, lastAcquiredClientEmail, lastAcquiredContractId, 'contratto', lastAcquiredClientName, window.location.origin); toast({ title: "Link Inviato" }); } setIsPostAcquisitionModalOpen(false); }}><Send className="h-5 w-5" /> Invia Link al Cliente</Button><Button variant="ghost" className="h-12 rounded-xl font-bold uppercase text-[10px] text-slate-400" onClick={() => setIsPostAcquisitionModalOpen(false)}>Invia in seguito</Button></div></div></DialogContent>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-10 border-b bg-green-50/50"><div className="flex flex-col items-center text-center gap-4"><div className="p-4 bg-green-600 text-white rounded-3xl shadow-lg animate-bounce"><CheckCircle2 className="h-10 w-10" /></div><div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Contratto Acquisito!</DialogTitle><p className="font-bold text-[11px] uppercase text-green-700 mt-2">Pratica registrata con successo</p></div></div></DialogHeader><div className="p-10 space-y-6 text-center"><p className="text-sm font-medium text-slate-600 leading-relaxed">Desideri inviare il <strong>Link Pubblico</strong> del contratto al cliente per la consultazione immediata?</p><div className="flex flex-col gap-3"><Button className="h-14 rounded-2xl font-black uppercase text-xs gap-3 bg-primary shadow-lg shadow-primary/20" onClick={async () => { if (lastAcquiredContractId && lastAcquiredClientEmail) { await sendDocumentNotificationEmail(mailSettings, lastAcquiredClientEmail, lastAcquiredContractId, 'contratto', lastAcquiredClientName, window.location.origin); toast({ title: "Link Inviato" }); } setIsPostAcquisitionModalOpen(false); }}>
+                  <Send className="h-5 w-5" /> Invia Link al Cliente
+                </Button><Button variant="ghost" className="h-12 rounded-xl font-bold uppercase text-[10px] text-slate-400" onClick={() => setIsPostAcquisitionModalOpen(false)}>Invia in seguito</Button></div></div></DialogContent>
         </Dialog>
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
