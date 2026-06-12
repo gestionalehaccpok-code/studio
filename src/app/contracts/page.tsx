@@ -117,9 +117,9 @@ import { Progress } from "@/components/ui/progress";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import ClientForm from "@/components/clients/ClientForm";
 import * as XLSX from 'xlsx';
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { extractTraineeData } from "@/ai/flows/extract-trainee-data";
 import { sendOtpEmail, sendDocumentNotificationEmail } from "@/app/lib/mail-actions";
-import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
+import { populateInspectionReport } from "@/ai/flows/populate-inspection-report";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -188,7 +188,6 @@ export function ContrattiContent() {
   
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
-  const [isSuspendedModalOpen, setIsSuspendedModalOpen] = useState(false);
 
   const [isIntegrationModalOpen, setIsIntegrationModalOpen] = useState(false);
   const [newIntegrationMessage, setNewIntegrationMessage] = useState("");
@@ -316,6 +315,25 @@ export function ContrattiContent() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
+  const availableTraineesToCopy = useMemo(() => {
+    const list: TraineeInfo[] = [];
+    const client = allClients.find(c => c.id === newContractData.clientId);
+    if (client?.orgChart) {
+      client.orgChart.forEach(m => {
+        list.push({ name: m.name, jobRole: m.role, email: m.email || "", phone: m.phone || "", birthPlace: "", birthDate: "", isFree: false, trainingType: 'nuova' });
+      });
+    }
+    newContractData.items?.forEach((item, idx) => {
+      if (idx === targetTraineeSelectionItemIdx) return;
+      item.trainees?.forEach(t => {
+        if (!list.some(existing => existing.name.toLowerCase().trim() === t.name.toLowerCase().trim())) {
+          list.push({ ...t, id: undefined });
+        }
+      });
+    });
+    return list;
+  }, [newContractData.clientId, newContractData.items, targetTraineeSelectionItemIdx, allClients]);
+
   const getPaymentBadge = (status?: string) => {
     switch (status) {
       case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
@@ -432,42 +450,6 @@ export function ContrattiContent() {
     }).sort((a, b) => b.id.localeCompare(a.id));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, activeListTab, currentUserProfile, myIdentityAliases, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading, dateFrom, dateTo]);
 
-  const suspendedContractsList = useMemo(() => {
-    if (!isMounted || !currentUserProfile || isJobsLoading) return [];
-    const list: any[] = [];
-    
-    let baseJobs = allJobs;
-    if (!isAdminOrOffice) {
-      const fullTeamIds = Array.from(new Set([...myIdentityAliases, ...(currentUserProfile.managedConsultantIds || [])]));
-      baseJobs = allJobs.filter(j => {
-        const client = allClients.find(c => c.id === j.clientId);
-        return fullTeamIds.includes(j.createdBy || "") || (client?.assignedUserIds || []).some(uid => fullTeamIds.includes(uid));
-      });
-    }
-
-    baseJobs.forEach(j => {
-      if (j.status === 'scheduled' || j.status === 'draft') return;
-      const client = allClients.find(c => c.id === j.clientId);
-      if (!client || client.isArchived) return;
-
-      j.items?.forEach((item, index) => {
-        if (item.status === 'suspended') {
-          list.push({
-            id: j.id,
-            jobId: j.id,
-            clientId: j.clientId,
-            clientName: client.name,
-            serviceName: item.name,
-            reason: item.suspensionInfo?.reason || "Motivazione non specificata",
-            date: item.suspensionInfo?.date || "N/D",
-            itemIndex: index
-          });
-        }
-      });
-    });
-    return list;
-  }, [allJobs, allClients, isMounted, currentUserProfile, isAdminOrOffice, myIdentityAliases, isJobsLoading]);
-
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredJobs.slice(startIndex, startIndex + pageSize);
@@ -510,9 +492,15 @@ export function ContrattiContent() {
     if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
     const nextItems = [...(newContractData.items || [])];
     const currentTrainees = [...(nextItems[targetTraineeSelectionItemIdx].trainees || [])];
-    const traineesToAdd = selectedTraineesToImport.map(t => ({ ...t, id: `T-COPY-${Date.now()}-${Math.random()}` }));
+    const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
+    
+    const traineesToAdd = selectedTraineesToImport
+      .filter(t => !currentNames.has(t.name.toLowerCase().trim()))
+      .map(t => ({ ...t, id: `T-COPY-${Date.now()}-${Math.random()}` }));
+
     nextItems[targetTraineeSelectionItemIdx].trainees = [...currentTrainees, ...traineesToAdd];
     nextItems[targetTraineeSelectionItemIdx].qty = nextItems[targetTraineeSelectionItemIdx].trainees.length;
+    
     setNewContractData({ ...newContractData, items: nextItems });
     setIsTraineeSelectionModalOpen(false);
     setTargetTraineeSelectionItemIdx(null);
@@ -814,13 +802,6 @@ export function ContrattiContent() {
     toast({ title: "Rata rimosso dal piano" });
   };
 
-  const resetWizard = () => {
-    setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
-    setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
-    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 2, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(new Date(), 'yyyy-MM-dd') });
-    setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
-  };
-
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = allJobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
@@ -967,6 +948,38 @@ export function ContrattiContent() {
     updateJob(job.id, { globalAssignedToIds: next });
   };
 
+  const handleSaveDetailNotes = () => {
+    if (!selectedViewContract) return;
+    setIsSavingNotes(true);
+    updateJob(selectedViewContract.id, { 
+      officeNotes: detailOfficeNotes,
+      technicalDeadline: detailTechnicalDeadline
+    });
+    setTimeout(() => {
+      setIsSavingNotes(false);
+      toast({ title: "Dati pratica aggiornati" });
+    }, 500);
+  };
+
+  const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedViewContract) return;
+    
+    setIsUploadingAttachment(true);
+    try {
+      const path = `attachments/${selectedViewContract.id}/${Date.now()}_${file.name}`;
+      const url = await uploadFileToStorage(storage, file, path);
+      const newAttachments = [...(selectedViewContract.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }];
+      updateJob(selectedViewContract.id, { attachments: newAttachments });
+      toast({ title: "Allegato caricato" });
+    } catch (err) {
+      toast({ title: "Errore caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingAttachment(false);
+      if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
+    }
+  };
+
   const handleConfirmSuspension = () => {
     if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
     const job = allJobs.find(j => j.id === targetContractId);
@@ -1008,122 +1021,6 @@ export function ContrattiContent() {
     toast({ title: "Sospensione Segnalata" });
   };
 
-  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || targetTraineeItemIdx === null) return;
-    setIsScanningTrainees(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      try {
-        const result = await extractTraineeData({ imageDataUri: base64 });
-        if (result.trainees && result.trainees.length > 0) {
-          const extracted = result.trainees[0];
-          setTraineeForm({
-            ...traineeForm,
-            name: extracted.name || "",
-            birthPlace: extracted.birthPlace || "",
-            birthDate: extracted.birthDate || "",
-            email: extracted.email || traineeForm.email,
-            phone: extracted.phone || traineeForm.phone,
-          });
-          toast({ title: "Dati Estratti con AI" });
-        }
-      } catch (err) { toast({ title: "Errore Scansione", variant: "destructive" }); }
-      finally { setIsScanningTrainees(false); if(traineeFileInputRef.current) traineeFileInputRef.current.value=""; }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const bstr = evt.target?.result;
-      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
-      const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-      const imported = data.map((row: any) => ({
-        id: `TRN-XLS-${Date.now()}-${Math.random()}`,
-        name: String(row['Nominativo'] || row['Nome'] || ""),
-        jobRole: String(row['Mansione'] || ""),
-        birthPlace: String(row['Luogo di Nascita'] || ""),
-        birthDate: row['Data di Nascita'] instanceof Date ? format(row['Data di Nascita'], 'yyyy-MM-dd') : String(row['Data di Nascita'] || ""),
-        email: String(row['Email'] || ""),
-        phone: String(row['Telefono'] || ""),
-        isFree: false, trainingType: 'nuova'
-      })).filter(t => t.name);
-
-      if (imported.length > 0) {
-        const nextItems = [...(newContractData.items || [])];
-        nextItems[itemIdx].trainees = [...(nextItems[itemIdx].trainees || []), ...imported];
-        nextItems[itemIdx].qty = nextItems[itemIdx].trainees.length;
-        setNewContractData({ ...newContractData, items: nextItems });
-        toast({ title: "Importazione Completata", description: `Caricati ${imported.length} corsisti.` });
-      }
-    };
-    reader.readAsBinaryString(file);
-    if(traineeExcelInputRef.current) traineeExcelInputRef.current.value="";
-  };
-
-  const handleAddOrUpdateTrainee = (itemIdx: number) => {
-    if (!traineeForm.name) return;
-    const nextItems = [...(newContractData.items || [])];
-    let nextTrainees = nextItems[itemIdx].trainees || [];
-    if (editingTraineeId && editingTraineeId.itemIdx === itemIdx) {
-      nextTrainees = nextTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
-      setEditingTraineeId(null);
-    } else {
-      nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
-    }
-    nextItems[itemIdx].trainees = nextTrainees;
-    nextItems[itemIdx].qty = nextTrainees.length;
-    setNewContractData({ ...newContractData, items: nextItems });
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
-  };
-
-  const handlePrintContract = () => {
-    const content = document.getElementById('contract-graphical-view');
-    if (!content) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
-    printWindow.document.write(`<html><head><title>Stampa Contratto</title>${styles}</head><body>${content.outerHTML}<script>window.onload=()=>{setTimeout(()=>{window.print();window.close();},500);};</script></body></html>`);
-    printWindow.document.close();
-  };
-
-  const handleSaveDetailNotes = () => {
-    if (!selectedViewContract) return;
-    setIsSavingNotes(true);
-    updateJob(selectedViewContract.id, { 
-      officeNotes: detailOfficeNotes,
-      technicalDeadline: detailTechnicalDeadline
-    });
-    setTimeout(() => {
-      setIsSavingNotes(false);
-      toast({ title: "Dati pratica aggiornati" });
-    }, 500);
-  };
-
-  const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedViewContract) return;
-    
-    setIsUploadingAttachment(true);
-    try {
-      const path = `attachments/${selectedViewContract.id}/${Date.now()}_${file.name}`;
-      const url = await uploadFileToStorage(storage, file, path);
-      const newAttachments = [...(selectedViewContract.attachments || []), { name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url }];
-      updateJob(selectedViewContract.id, { attachments: newAttachments });
-      toast({ title: "Allegato caricato" });
-    } catch (err) {
-      toast({ title: "Errore caricamento", variant: "destructive" });
-    } finally {
-      setIsUploadingAttachment(false);
-      if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
-    }
-  };
-
   const handleSendRectification = async () => {
     if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
     setIsSendingRectify(true);
@@ -1155,13 +1052,52 @@ export function ContrattiContent() {
     }
   };
 
-  const handleAiPopulateWizard = (notes: string) => {
-    setIsSuggesting(true);
-    populateInspectionReport({ reportDetails: notes })
-      .then(res => { setNewContractData({...newContractData, officeNotes: res.populatedReport}); toast({ title: "Testo Ottimizzato" }); })
-      .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
-      .finally(() => setIsSuggesting(false));
+  const resetWizard = () => {
+    setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
+    setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
+    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 2, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(new Date(), 'yyyy-MM-dd') });
+    setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
   };
+
+  const handlePrintContract = () => {
+    const content = document.getElementById('contract-graphical-view');
+    if (!content) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
+    printWindow.document.write(`<html><head><title>Stampa Contratto</title>${styles}</head><body>${content.outerHTML}<script>window.onload=()=>{setTimeout(()=>{window.print();window.close();},500);};</script></body></html>`);
+    printWindow.document.close();
+  };
+
+  function startDrawing(e: any) { 
+    setIsDrawing(true); 
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+  }
+  
+  function stopDrawing() { setIsDrawing(false); }
+
+  function draw(e: any) {
+    if(!isDrawing || !canvasRef.current) return; 
+    const ctx = canvasRef.current.getContext('2d'); 
+    if(!ctx) return;
+    const rect = canvasRef.current.getBoundingClientRect(); 
+    const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX; 
+    const clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    ctx.lineTo(clientX - rect.left, clientY - rect.top); 
+    ctx.stroke(); 
+    ctx.beginPath(); 
+    ctx.moveTo(clientX - rect.left, clientY - rect.top); 
+    setHasSignature(true);
+  }
 
   if (!isMounted || isJobsLoading || isClientsLoading || isUsersLoading) return null;
 
@@ -1180,34 +1116,8 @@ export function ContrattiContent() {
               <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente (Ragione Sociale)</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Lavorazione</Label>
-                <Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}>
-                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli stati</SelectItem>
-                    <SelectItem value="in_progress">In Corso</SelectItem>
-                    <SelectItem value="completed">Eseguito</SelectItem>
-                    <SelectItem value="suspended">Sospeso</SelectItem>
-                    <SelectItem value="not_assigned">Da Prendere in Carico</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Incassi</Label>
-                <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
-                  <SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase">
-                    <SelectValue placeholder="Tutti" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli stati</SelectItem>
-                    <SelectItem value="saldato">Saldato</SelectItem>
-                    <SelectItem value="parziale">Parziale</SelectItem>
-                    <SelectItem value="da_incassare">Da Incassare</SelectItem>
-                    <SelectItem value="insoluto">Insoluto</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Lavorazione</Label><Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="in_progress">In Corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem><SelectItem value="not_assigned">Da Prendere in Carico</SelectItem></SelectContent></Select></div>
+              <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none rounded-xl text-xs font-bold uppercase"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="parziale">Parziale</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
               <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Emittente (Team)</Label><Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i membri</SelectItem>{users.map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
@@ -1488,10 +1398,10 @@ export function ContrattiContent() {
     </DashboardLayout>
   );
 
-  function handleAiPopulate(notes: string) {
+  function handleAiPopulateWizard(notes: string) {
     setIsSuggesting(true);
     populateInspectionReport({ reportDetails: notes })
-      .then(res => { setDetailOfficeNotes(res.populatedReport); toast({ title: "Testo Ottimizzato" }); })
+      .then(res => { setNewContractData({...newContractData, officeNotes: res.populatedReport}); toast({ title: "Testo Ottimizzato" }); })
       .catch(() => toast({ title: "Errore AI", variant: "destructive" }))
       .finally(() => setIsSuggesting(false));
   }
