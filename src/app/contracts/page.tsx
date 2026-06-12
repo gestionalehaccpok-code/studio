@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -515,13 +516,13 @@ export function ContrattiContent() {
     for (let i = 0; i < newContractData.installmentsCount; i++) {
       list.push({ 
         date: format(currentStartDate, 'dd-MM-yyyy'), 
-        amount: i === newContractData.installmentsCount - 1 ? parseFloat((residual - (amountPerInst * (newContractData.installmentsCount - 1))).toFixed(2)) : amountPerInst, 
+        amount: i === newInstallmentsCount - 1 ? parseFloat((residual - (amountPerInst * (newInstallmentsCount - 1))).toFixed(2)) : amountPerInst, 
         paid: false 
       });
       currentStartDate = addMonths(currentStartDate, 1);
     }
     return list;
-  }, [newContractData.paymentMethod, newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate]);
+  }, [newContractData.paymentMethod, newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate, newInstallmentsCount]);
 
   const handleConfirmTraineeSelection = () => {
     if (targetTraineeSelectionItemIdx === null || selectedTraineesToImport.length === 0) return;
@@ -657,29 +658,14 @@ export function ContrattiContent() {
     toast({ title: status === 'active' ? "Contratto Salvato" : "Bozza Salvata" });
   };
 
-  const handleIntegrationFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-    const newList = [...newIntegrationFiles];
-    for (let i = 0; i < files.length; i++) {
-      newList.push({
-        name: files[i].name,
-        size: (files[i].size / 1024).toFixed(1) + " KB",
-        file: files[i]
-      });
-    }
-    setNewIntegrationFiles(newList);
-  };
-
   const handleSaveIntegration = async () => {
-    const contractToUpdateId = viewingContractId || resolutionContractId;
-    if (!contractToUpdateId || !newIntegrationMessage.trim() || !currentUserProfile) return;
+    if (!viewingContractId || !newIntegrationMessage.trim() || !currentUserProfile) return;
     
     setIsUploadingIntegration(true);
     try {
       const uploadedAttachments = [];
       for (const item of newIntegrationFiles) {
-        const path = `contracts/${contractToUpdateId}/integrations/${Date.now()}_${item.name}`;
+        const path = `contracts/${viewingContractId}/integrations/${Date.now()}_${item.name}`;
         const url = await uploadFileToStorage(storage, item.file, path);
         uploadedAttachments.push({ name: item.name, size: item.size, url });
       }
@@ -693,10 +679,10 @@ export function ContrattiContent() {
         attachments: uploadedAttachments
       };
 
-      const job = allJobs.find(j => j.id === contractToUpdateId);
+      const job = allJobs.find(j => j.id === viewingContractId);
       if (job) {
         const nextIntegrations = [...(job.integrations || []), newEntry];
-        updateJob(contractToUpdateId, { integrations: nextIntegrations });
+        updateJob(viewingContractId, { integrations: nextIntegrations });
       }
       
       toast({ title: "Integrazione Aggiunta" });
